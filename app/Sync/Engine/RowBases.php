@@ -2,6 +2,7 @@
 
 namespace App\Sync\Engine;
 
+use App\Sync\SensitiveValues;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -28,13 +29,36 @@ class RowBases
         return $json === null ? null : json_decode($json, true);
     }
 
-    /** The peer and this server now hold these values. */
+    /**
+     * The peer and this server now hold these values. Sensitive columns
+     * (password hashes) are kept only as a fingerprint (SensitiveValues).
+     */
     public function remember(string $peer, string $table, string $uuid, array $values): void
     {
         DB::table('sync_row_bases')->updateOrInsert(
             ['peer_node' => strtolower($peer), 'table_name' => $table, 'row_uuid' => strtolower($uuid)],
-            ['base_values' => json_encode($values, JSON_UNESCAPED_UNICODE), 'updated_at' => now()],
+            ['base_values' => json_encode(SensitiveValues::fingerprint($table, $values), JSON_UNESCAPED_UNICODE), 'updated_at' => now()],
         );
+    }
+
+    /**
+     * remember() for many rows at once, in one transaction per 500: loading
+     * a vessel's data agrees on some 160,000 rows, which one statement and
+     * commit each made take most of an hour on a Windows PC.
+     *
+     * @param  list<array{t: string, u: string, v: array}>  $bases  table, row UUID, values
+     */
+    public function rememberMany(string $peer, array $bases): void
+    {
+        $peer = strtolower($peer);
+        $now = now();
+        foreach (array_chunk($bases, 500) as $chunk) {
+            $rows = array_map(fn ($b) => [
+                'peer_node' => $peer, 'table_name' => $b['t'], 'row_uuid' => strtolower($b['u']),
+                'base_values' => json_encode(SensitiveValues::fingerprint($b['t'], $b['v']), JSON_UNESCAPED_UNICODE), 'updated_at' => $now,
+            ], $chunk);
+            DB::transaction(fn () => DB::table('sync_row_bases')->upsert($rows, ['peer_node', 'table_name', 'row_uuid'], ['base_values', 'updated_at']));
+        }
     }
 
     /** Sent to the peer at stream position $seq; agreed once the peer confirms it (confirm()). */
@@ -42,7 +66,7 @@ class RowBases
     {
         DB::table('sync_row_bases')->updateOrInsert(
             ['peer_node' => strtolower($peer), 'table_name' => $table, 'row_uuid' => strtolower($uuid)],
-            ['offered_values' => json_encode($values, JSON_UNESCAPED_UNICODE), 'offered_seq' => $seq, 'updated_at' => now()],
+            ['offered_values' => json_encode(SensitiveValues::fingerprint($table, $values), JSON_UNESCAPED_UNICODE), 'offered_seq' => $seq, 'updated_at' => now()],
         );
     }
 

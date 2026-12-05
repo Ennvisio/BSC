@@ -16,7 +16,8 @@ class SyncLogger
             'events' => $details['events'] ?? 0,
             'bytes' => $details['bytes'] ?? 0,
             'duration_ms' => $details['duration_ms'] ?? null,
-            'message' => $details['message'] ?? null,
+            // The column holds 64 KB; a long database error must not stop the logging.
+            'message' => isset($details['message']) ? mb_substr($details['message'], 0, 4000) : null,
             'context' => $details['context'] ?? null,
             'created_at' => now()->format('Y-m-d H:i:s.u'),
         ]);

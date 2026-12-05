@@ -243,6 +243,9 @@ Source abbreviations:
 | PD-61 scope. No attachment deletion and no new permission; the current protection stays; deletion is out of scope for now | 2026-11-23 | PD-61 below |
 | PD-34, deletes. The cloud does not delete vessel-owned records: office deletes are prevented on the cloud (confirmed 2026-11-24), and a delete that still arrives is refused on the vessel, logged and flagged; never silently deleted or cascade-deleted | 2026-11-23, confirmed 2026-11-24 | PD-34 below |
 | PD-34, edits. Wrong-side edits are blocked (option 1): data is changed only on the side that owns it, and an edit on the other side is refused with a clear message before anything is saved | 2026-11-24 | PD-34 below |
+| PD-14. A vessel stock figure that does not match the office's is adopted, and flagged | 2026-12-05 | PD-14 below |
+| PMS approval. An office approval stands when the ship changed the job without having seen it; the ship's other changes are kept; flagged | 2026-12-05 | PD-59 below |
+| PD-13. Technical and Marine Superintendents may reject. An office rejection stands against a ship approval made meanwhile; a receipt confirmed on board stays. Both flagged | 2026-12-05 | PD-13 below |
 | PD-17. Certificates and surveys are vessel-managed: the vessel creates, updates and manages its certificate and survey records; the office does not overwrite them (PD-34 rules); history and audit kept; idempotent sync without duplicates; no new approval workflow. **Not built** | 2026-11-24 | PD-17 below |
 | PD-21 (raised under PD-34). Vessel users update their own profile photo and signature on board, offline; enforced on the server; synced safely to the cloud; nobody changes another user's photo or signature; the office does not silently overwrite them. A named exception: every other user field stays the office's. Audit (2026-11-25): no separate photo or signature history table and no approval-time signature; the existing sync actor and conflict records, user protection and file retention are kept. **Not built** | 2026-11-24, audit 2026-11-25 | PD-21 below |
 | PD-59 A. Option 2: flag every conflict where the owner would lose, and every file, password, status and ownership-sensitive conflict; never overwrite an important change silently; latest-wins only where the policy permits it; never rely on timestamps alone; keep conflict details and a safe way to resolve them. **Partly built:** refused changes are flagged; the broader flag rules and their tests are planned | 2026-11-24 | PD-59 below |
@@ -266,9 +269,9 @@ effect on the items:
 
 | Status | Meaning | Items |
 |---|---|---|
-| **Decided** | Answered; only named details are left | PD-04, PD-05, PD-06, PD-11, PD-17, PD-21, PD-22, PD-25, PD-34, PD-35, PD-36, PD-58, PD-59, PD-60, PD-61, PD-62, PD-63, PD-65, PD-67, PD-68, PD-71, PD-72, PD-73, PD-74 |
-| **Partly resolved** | Some options are ruled out or settled; you still choose among the rest | PD-03, PD-08, PD-13, PD-18, PD-20, PD-37, PD-64 |
-| **Guided** | A decision points to one option; your explicit confirmation is still needed | PD-10, PD-12, PD-14, PD-27 |
+| **Decided** | Answered; only named details are left | PD-04, PD-05, PD-06, PD-11, PD-13, PD-14, PD-17, PD-21, PD-22, PD-25, PD-34, PD-35, PD-36, PD-58, PD-59, PD-60, PD-61, PD-62, PD-63, PD-65, PD-67, PD-68, PD-71, PD-72, PD-73, PD-74 |
+| **Partly resolved** | Some options are ruled out or settled; you still choose among the rest | PD-03, PD-08, PD-18, PD-20, PD-37, PD-64 |
+| **Guided** | A decision points to one option; your explicit confirmation is still needed | PD-10, PD-12, PD-27 |
 | **Open, affected** | New context or evidence; still fully open | PD-19, PD-38 |
 | **New** | Found by the final clarifications | PD-69, PD-70 |
 | **Deferred, withdrawn or not needed** | Kept so that the numbers stay valid | PD-32 (deferred), PD-52 (not needed), PD-66 (withdrawn) |
@@ -315,7 +318,7 @@ order, with tests.
 | ID | Item | Category | Group | Today | Status |
 |---|---|---|---|---|---|
 | PD-01 | Is the live cloud site exposing `.env`, dumps and logs? | Critical | Infra and testing | Unknown, never checked | Not affected |
-| PD-02 | Secrets and database dumps tracked in git | Critical | Infra and testing | Still tracked | Not affected |
+| PD-02 | Secrets and database dumps tracked in git | Critical | Infra and testing | Decided 2026-12-05: option 1. The three dumps are no longer tracked (files kept on disk; `.env` was already untracked); a test keeps dumps, `.env` files and keys out of git. Not done: rotating the credentials and data the dumps exposed, and rewriting history (owner) | Decided |
 | PD-03 | Pages load libraries from public CDNs | Critical | Technical | 24 CDN references in 7 views | Partly resolved |
 | PD-04 | Two existing tests contradict the code | Critical | Business | Settled; tests updated in Checkpoint 10 | Decided |
 | PD-05 | May crew still write to the cloud once their vessel has a server? (decided) | Critical | Business | No: ship roles are read-only on the cloud | Decided |
@@ -326,8 +329,8 @@ order, with tests.
 | PD-10 | Requisition numbers and requisitions in progress at commissioning | Critical | Business | Vessel number kept; a clash goes to review | Guided |
 | PD-11 | User blocking and passwords (decided: ADR-004) | Critical | Business | Any signed-in user can post to the user screens (F20); no unblock; no Superadmin on board | Decided |
 | PD-12 | Deactivated users refused on the cloud too | Critical | Business | On by default, cloud included | Guided |
-| PD-13 | Office rejection and ship action on the same stage | Critical | Business | Ship wins, flagged (ruled out); recommended: rejection wins at sync, workflow unchanged | Partly resolved |
-| PD-14 | Vessel stock figure that does not match the office's | Critical | Business | Vessel's figure adopted, flagged | Guided |
+| PD-13 | Office rejection and ship action on the same stage | Critical | Business | Decided 2026-12-05: the office rejection stands; a receipt confirmed on board stays; both flagged. Built (tests pass); requisition modules not switched on | Decided |
+| PD-14 | Vessel stock figure that does not match the office's | Critical | Business | Decided 2026-12-05: the vessel's figure is adopted and flagged (built; inventory not switched on) | Decided |
 | PD-15 | Who runs the Windows acceptance test, where and when | Critical | Infra and testing | Nothing has run on Windows | Not affected |
 | PD-16 | Pinning the Windows runtimes and choosing the build machine | Critical | Infra and testing | `runtime.lock.json` is empty | Not affected |
 | PD-17 | Certificates and surveys: ship or office authority? | Important | Business | Decided 2026-11-24: vessel-managed. **Not built** (today: both edit, newest wins; certificates flagged, surveys not) | Decided |
@@ -336,7 +339,7 @@ order, with tests.
 | PD-20 | Shore and support accounts on board (other than Superadmin) | Important | Business | Nobody from shore can sign in on board | Partly resolved |
 | PD-21 | Photos and signatures changed on board | Important | Business | Decided 2026-11-24, audit 2026-11-25: own photo and signature updated on board; no photo or signature history and no approval-time signature; requisitions show each signer's current signature (PD-74, built). **Not built:** the on-board upload is still refused by the PD-34 guard, `users.photo` and `users.sign` are still office columns, and the only tests check the refusal | Decided |
 | PD-22 | Office procurement files sent to vessels; file size limit | Important | Business | Decided 2026-11-24 and built: office procurement documents go down as read-only copies; uploads 15/10/5 MB, sync 20 MB per file | Decided |
-| PD-23 | Who may open an attachment | Important | Business | Any signed-in user, by id | Not affected |
+| PD-23 | Who may open an attachment | Important | Business | Decided 2026-12-05: option 1. Built: the uploader, office users, and crew of a vessel whose record the file is linked to; others get 403 (tests pass) | Decided |
 | PD-24 | Uploaded images served without sign-in | Important | Technical | Served as static files | Not affected |
 | PD-25 | Backups and disaster recovery (decided: ADR-005) | Important | Business | Scripts built; no set manifest, test restore or reporting | Decided |
 | PD-26 | Are the master PCs' clocks trustworthy? | Important | Infra and testing | Assumed yes; warning at 120 s | Not affected |
@@ -346,7 +349,7 @@ order, with tests.
 | PD-30 | How new versions reach vessels | Important | Business | Technician or USB | Not affected |
 | PD-31 | Where the cloud keeps its secrets | Important | Infra and testing | Linux key-file fallback | Not affected |
 | PD-32 | Laravel 11 out of security support (deferred) | Optional | Future | Laravel 11; ignored for now | Deferred |
-| PD-33 | Public self-registration (`/register`) | Important | Business | Open | Not affected |
+| PD-33 | Public self-registration (`/register`) | Important | Business | Decided 2026-12-05: option 1. Built: `/register` removed on cloud and vessels (404); only a Superadmin creates users (PD-71 A) | Decided |
 | PD-34 | Should the app block edits to one-way data on the wrong side? | Critical | Business | Ship roles and the office's edits for offline vessels (PMS, equipment); cloud deletes of vessel-owned records prevented on the cloud and refused on board; wrong-side edits blocked on both sides (option 1, decided and built 2026-11-24); ADR-003 settles four lists | Decided |
 | PD-35 | Sync monitoring for the office | Critical | Technical | Decided for the pilot; not built | Decided |
 | PD-36 | Cascading deletes when modules are switched on | Critical | Infra and testing | Decided 2026-11-24: option 1. **Not built:** the per-key review list and the MySQL cascade tests per module, indirect cascades included (the trash guard and the vessel's sync cascade refusal, PD-60, are built) | Decided |
@@ -369,10 +372,10 @@ order, with tests.
 | PD-53 | Moving a record from one vessel to another | Optional | Future | Old vessel keeps its copy | Not affected |
 | PD-54 | Files left on disk after their record is deleted | Optional | Future | Kept | Not affected |
 | PD-55 | Legacy attachments with unusual stored extensions | Optional | Future | Refused from vessels | Not affected |
-| PD-56 | Mass assignment in `ServiceRequisitionApproval` | Optional | Technical | `$guarded = []` | Not affected |
+| PD-56 | Mass assignment in `ServiceRequisitionApproval` | Optional | Technical | Decided 2026-12-05: built. `$fillable` lists only the sign-off columns (test passes) | Decided |
 | PD-57 | Changing sync settings of an installed server | Optional | Future | Answer file or script only | Not affected |
 | PD-58 | Master data: who maintains it (decided: ADR-003, ADR-006) | Critical | Business | Crew create and update four lists directly; no vessel deletes (ADR-006) | Decided |
-| PD-59 | Flagged conflict outcomes; keeping both document versions | Critical | Business | Decided 2026-11-24: A option 2; B attachment ownership by the uploading side, retention decided. B **built** (tests pass). A **partly built:** refused changes are flagged; the broader flag rules, the base-value check and their tests are planned | Decided |
+| PD-59 | Flagged conflict outcomes; keeping both document versions | Critical | Business | Decided 2026-11-24: A option 2; B attachment ownership by the uploading side, retention decided. A and B **built** (2026-12-05; tests pass; MySQL not rerun) | Decided |
 | PD-60 | Permanent deletes that cascade through vessel records (decided) | Critical | Technical | Refused while referenced or for an offline vessel; sync refuses cascades on board (built) | Decided |
 | PD-61 | Deleting an attachment removes it from procurement stages (decided) | Critical | Business | Refused for evidence; otherwise hidden and kept (built). Deletion out of scope for now; no permission added | Decided |
 | PD-62 | Replacing a certificate copy deletes the previous file (decided) | Important | Business | Every copy kept and synchronized as an immutable record (built) | Decided |
@@ -778,7 +781,10 @@ DR section 5.4; Roadmap checkpoint 3.
   - No new state, no blocked actions, no new role.
 - **Question for you.** Please confirm option 2, and that the receipt case is settled by the office outside the system.
 - **If not decided.** `@requisitions` must stay off, because the provisional rule breaks your direction.
-- **Today.** Option 1 (built and tested, switched off). Option 2 is a change to the sync rule only. See [implementation-roadmap.md](implementation-roadmap.md) Checkpoint 18.
+- **Today.** Option 1 (built and tested, switched off). Option 2 is a change to the sync rule only. See [implementation-roadmap.md](implementation-roadmap.md) Checkpoint 18. *(Replaced by the decision below.)*
+- **Decided (2026-12-05).** Superintendents can reject (the existing permission stays). The office rejection wins against a ship approval made while apart. A receipt confirmed on board is kept, with its stock; the office's rejection is kept in the conflict record for the office to settle. Both cases are flagged.
+- **Built (2026-12-05), item requisitions.** `config/sync.php` `orders.stands`, applied in `ChangeApplier::mergeColumns`. The ship's action stays in the conflict record, and the Master's signature stays on the requisition. No workflow or permission change. Tests: `RequisitionSyncTest` (13).
+- **Service requisitions.** Not changed. From reading `ServiceRequisition::hasPendingActionFor` (not tested), no office role can act while the requisition is with the ship, so the two cases do not arise through the screens.
 
 ### PD-14. Vessel stock figure that does not match the office's
 
@@ -800,6 +806,7 @@ DR section 5.4; Roadmap checkpoint 3.
 - **If not decided.** The provisional rule applies once inventory is
   switched on.
 - **Today.** Option 1 (built, module off). Option 2 is already available as a setting (`SYNC_STOCK_ON_MISMATCH=keep`).
+- **Decided (2026-12-05).** Option 1: adopt the vessel's figure, flagged. No code change.
 
 ### PD-15. Who runs the Windows acceptance test, where and when
 
@@ -1015,7 +1022,9 @@ DR section 5.4; Roadmap checkpoint 3.
 - **Status of A (checked against the code, 2026-11-25).**
   - Built: every change the receiver refuses (ownership, a permanent record, ADR-006, PD-34, PD-59 B, PD-22) is recorded as a `refused` conflict needing review, once per change (`InboxProcessor::recordRefusal`, Checkpoint 14 item 5). Deletion, retirement and resurrection conflicts are flagged too. The column-merged tables compare against the values both sides last agreed on (`sync_row_bases`).
   - Planned (Checkpoint 14 item 6, not built): the rest of the option 2 rules. The other two-way tables (the shared lists, certificates, surveys, attachments) still decide by `updated_at`, and `vessel_surveys` is newest wins **without** a review flag. Planned: the base-value check for those tables, the timestamp only breaking a tie, every losing-owner and file, password, status or ownership-sensitive outcome flagged, and the tests listed above (duplicate delivery, retries, ownership, conflicting updates, skewed clocks).
-  - A is therefore not complete.
+  - A is therefore not complete. *(Completed 2026-12-05, below.)*
+- **Built (2026-12-05), the rest of A.** Every table both sides change now keeps the values last agreed on (`ReplicationRules::usesBases`) and is merged field by field; the timestamp decides only a field changed on both sides, and every such conflict is flagged (`needsReview`). `created_at` and `updated_by` alone do not flag. This covers requisition line status, the shared lists, catalogue items, surveys and passwords. An office retirement still stands as before (PD-68). On a server installed before this change, agreed values build up as records travel; until then a conflict on such a record is decided by the timestamp and flagged. Tests: `ConflictFlaggingTest` (4).
+- **PMS approval (decided and built 2026-12-05).** An office approval is no longer undone by a ship change to the same job made without seeing it: the job stays Completed, the ship's other changes are kept, and the case is flagged. Tests: `PmsSyncTest` (2 new).
 - **Status of B.** Built and tested for attachments (above). The remaining file kinds belong to other items: certificate copies under PD-17, photos and signatures under PD-21, both decided and not built.
 
 ### PD-36. Cascading deletes when modules are switched on

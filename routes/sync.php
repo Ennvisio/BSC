@@ -19,6 +19,9 @@ Route::prefix('api/sync/v1')
         Route::get('pull', [SyncApiController::class, 'pull']);
         Route::post('ack', [SyncApiController::class, 'ack']);
 
+        // The vessel data package, for a new vessel server (vessel bootstrap).
+        Route::get('bootstrap', [\App\Http\Controllers\Sync\SyncBootstrapController::class, 'download']);
+
         // Files of synchronised records (Checkpoint 7).
         Route::get('files/wanted', [SyncFileController::class, 'wanted']);
         Route::put('files/{table}/{uuid}/{column}', [SyncFileController::class, 'upload'])

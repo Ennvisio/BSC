@@ -1062,6 +1062,14 @@ $(document).on('submit','#item_add_form',function(event){
     {
       console.log(response);
       toastr.success( 'New Item Added Successfully!','Well Done!')
+      // The item list is paged by the server: reload so the new item shows
+      // at the top of page 1 with the right serial numbers.
+      if($('#example').is('[data-server-paginated]')){
+        swal('Excellent!',response[0],'success').then(function() {
+          window.location = window.location.pathname;
+        });
+        return;
+      }
       var  idx= table.rows().count();
       idx++;
       var rowNode = table
@@ -1155,10 +1163,17 @@ $(document).on('submit','#item_edit_form',function(event){
       response[1]['updated_by'], 
       '<button class="btn btn-info edit-item mr-1" data-id="'+response[1]['id']+'" data-toggle="modal" data-target="#edit_template_modal"><i class="fas fa-edit"></i></button><button class="btn btn-danger delete-item" data-id="'+response[1]['id']+'" data-toggle="modal" data-target="#delete_template_modal"><i class="fas fa-trash-alt"></i></button>'
       ];
-      table
-      .row( 'tr#'+tr_id )
-      .data(rData)
-      .draw();
+      if($('#example').is('[data-server-paginated]')){
+        // Server-paged list: no DataTable, so update the row's cells directly.
+        $('tr#'+tr_id).children('td').each(function(i){
+          $(this).html(rData[i]);
+        });
+      } else {
+        table
+        .row( 'tr#'+tr_id )
+        .data(rData)
+        .draw();
+      }
       swal('Excellent!',response[0],'success').then(function() {
         $("[data-dismiss=modal]").trigger({ type: "click" });
         $('#item_edit_form')[0].reset();
@@ -1206,6 +1221,10 @@ $(document).on('click', '.delete-item', function(){
               })
               .done(function(response){
                 swal('Wel Done!',response[0],'success').then(function(){
+                  if($('#example').is('[data-server-paginated]')){
+                    $("tr#"+tr_id).remove();
+                    return;
+                  }
                   table
                   .row("tr#"+tr_id)
                   .remove()

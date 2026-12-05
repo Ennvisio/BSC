@@ -48,9 +48,12 @@ class CloudModeTest extends TestCase
         }
     }
 
-    public function test_registration_and_password_reset_pages_are_unchanged(): void
+    /** PD-33 (approved 2026-12-05): self-registration is off; password reset is unchanged. */
+    public function test_registration_is_off_and_password_reset_is_unchanged(): void
     {
-        $this->get('/register')->assertOk();
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', ['name' => 'x', 'email' => 'new@test.test', 'password' => 'secret123', 'password_confirmation' => 'secret123'])->assertNotFound();
+        $this->assertDatabaseMissing('users', ['email' => 'new@test.test']);
         $this->get('/password/reset')->assertOk();
     }
 

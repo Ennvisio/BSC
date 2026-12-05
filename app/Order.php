@@ -26,6 +26,21 @@ class Order extends Model
 	];
 
 
+	/**
+	 * How many submitted requisitions a vessel already has for $year, which
+	 * the next requisition number counts on from: those dated in the year,
+	 * and those numbered in it. A draft carried over New Year keeps its old
+	 * requisition date but is numbered in the year it is submitted; counting
+	 * by date alone gave the next requisition the same number.
+	 */
+	public static function submittedCount(int $vesselId, int $year): int
+	{
+		return static::where('vessel_id', $vesselId)
+			->where('ord_status', true)
+			->where(fn ($q) => $q->whereYear('req_date', $year)->orWhere('req_no', 'like', '%/'.$year))
+			->count();
+	}
+
 	public function vessel(){
 		return $this->belongsTo(Vessel::class);
 	}

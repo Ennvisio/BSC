@@ -13,7 +13,41 @@
 		<!-- card-hader -->
 		<!-- card-body -->
 		<div class="card-body">
-			<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+			{{-- Vessel and category filters. A GET to the list itself, so they
+				 combine with the text search and "Show entries" in one URL. --}}
+			<form method="get" action="{{ url()->current() }}" class="item-filter">
+				@if(!empty($q))<input type="hidden" name="q" value="{{ $q }}">@endif
+				@if(!empty($perPageChoice) && $perPageChoice !== '15')<input type="hidden" name="per_page" value="{{ $perPageChoice }}">@endif
+				<label for="item_vessel_filter">Vessel
+					<select name="ship_id" id="item_vessel_filter" class="form-control" onchange="this.form.submit()">
+						<option value="">All vessels (whole catalogue)</option>
+						@foreach($vessels as $vessel)
+						<option value="{{$vessel->id}}" {{ $ship_id == $vessel->id ? 'selected' : '' }}>{{$vessel->name}} (items in stock)</option>
+						@endforeach
+					</select>
+				</label>
+				<label for="item_cat_filter">Category
+					<select name="cat_id" id="item_cat_filter" class="form-control" onchange="this.form.submit()">
+						<option value="">All categories</option>
+						@foreach($categories as $category)
+						<option value="{{$category->id}}" {{ $cat_id == $category->id ? 'selected' : '' }}>{{$category->name}}</option>
+						@endforeach
+					</select>
+				</label>
+				@if($ship_id || $cat_id)
+				<a href="{{ url()->current() }}?{{ http_build_query(array_filter(['q' => $q ?? null, 'per_page' => ($perPageChoice ?? '15') !== '15' ? $perPageChoice : null])) }}" class="btn btn-outline-secondary">Clear filters</a>
+				@endif
+			</form>
+			<style>
+			.item-filter{ display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:14px; }
+			.item-filter label{ display:flex; flex-direction:column; gap:4px; margin:0; font-size:14px; color:#44524f; }
+			.item-filter .form-control{ min-width:220px; height:38px; }
+			.item-filter .btn{ height:38px; }
+			</style>
+			@include('partials.server-list-controls', ['orders' => $items, 'position' => 'top', 'q' => $q ?? '', 'perPage' => $perPageChoice ?? '15', 'placeholder' => 'Search name, IMPA code, unit, category…', 'keep' => array_filter(['ship_id' => $ship_id ?: null, 'cat_id' => $cat_id ?: null])])
+			{{-- data-server-paginated: paged and searched by the server, so DataTables
+				 leaves this table alone (see body-scripts / dataForm.js). --}}
+			<table id="example" class="table table-bordered dt-responsive" style="width: 100%;" data-server-paginated="1">
 				<thead>
 					<th>#</th>
 					<th>Impa Code</th>
@@ -28,7 +62,7 @@
 					@if(!empty($items))
 					@foreach($items as $item)
 					<tr id="item-{{$item->id}}">
-						<td class="sl_no"> <b class="serial"> {{$loop->iteration}}</b> </td>
+						<td class="sl_no"> <b class="serial"> {{$items->firstItem() + $loop->index}}</b> </td>
 						<td>{{!empty($item->impa_code)?$item->impa_code:''}}</td>
 						<td>{{!empty($item->name)?$item->name:''}}</td>
 						<td>{{!empty($item->unit)?$item->unit:''}}</td>
@@ -44,6 +78,7 @@
 					@endif
 				</tbody>
 			</table>
+			@include('partials.server-list-controls', ['orders' => $items, 'position' => 'bottom', 'noun' => 'items'])
 		</div>
 	</div>
 </div>

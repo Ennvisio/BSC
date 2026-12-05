@@ -100,15 +100,34 @@ class InboxProcessor
      */
     public function retryDeferred(string $source, ReceivingSide $side, bool $includeFailed = false, int $limit = 1000): array
     {
-        $counts = ['applied' => 0, 'deferred' => 0, 'failed' => 0];
+        $counts = $this->retryBatch($source, $side, $includeFailed, 0, $limit);
+        unset($counts['last_id']);
+
+        return $counts;
+    }
+
+    /**
+     * One batch of retryDeferred(), from the waiting changes after inbox id
+     * $afterId, so a large backlog can be worked through in committed
+     * batches (SyncMaintenance::retry).
+     *
+     * @return array{applied: int, deferred: int, failed: int, last_id: int}
+     */
+    public function retryBatch(string $source, ReceivingSide $side, bool $includeFailed, int $afterId, int $limit): array
+    {
+        $counts = ['applied' => 0, 'deferred' => 0, 'failed' => 0, 'last_id' => $afterId];
         $statuses = $includeFailed ? [SyncInboxEvent::STATUS_DEFERRED, SyncInboxEvent::STATUS_FAILED] : [SyncInboxEvent::STATUS_DEFERRED];
 
         $rows = SyncInboxEvent::query()
             ->where('source_node', strtolower($source))
             ->whereIn('status', $statuses)
+            ->where('id', '>', $afterId)
             ->orderBy('id')
             ->limit($limit)
             ->get();
+        if ($rows->isNotEmpty()) {
+            $counts['last_id'] = (int) $rows->last()->id;
+        }
 
         foreach ($rows as $row) {
             $row->refresh();

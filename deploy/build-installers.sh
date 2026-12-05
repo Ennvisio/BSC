@@ -118,7 +118,13 @@ rsync -a --delete "$RUNTIME/" "$STAGE/payload/runtime/"
 # ------------------------------------------------------------------ release
 echo "==> Release $RELEASE"
 NAVISUITE_TEST_BUILD=$TEST_BUILD deploy/build-release.sh "$RELEASE"
-( cd "$STAGE/payload" && unzip -q "$ROOT/build/navisuite-$RELEASE.zip" && mv "navisuite-$RELEASE" release )
+# Unpacked outside the project and moved in under its final name: on Windows
+# a folder inside an editor's watched workspace cannot be renamed while the
+# editor has it open (Windows shakedown, Checkpoint 13).
+UNPACK=$(mktemp -d)
+( cd "$UNPACK" && unzip -q "$ROOT/build/navisuite-$RELEASE.zip" && mv "navisuite-$RELEASE" "$STAGE/payload/release" ) \
+    || { rm -rf "$UNPACK"; fail "Could not unpack the release into the installer payload."; }
+rm -rf "$UNPACK"
 [[ -f "$STAGE/payload/release/deploy/windows/setup-server.ps1" ]] || fail "The release has no setup-server.ps1."
 
 # ------------------------------------------------------------------ client

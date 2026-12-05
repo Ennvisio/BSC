@@ -42,6 +42,15 @@
     Optional. A mysqldump file to load into the new, empty database before
     the migrations run.
 
+.PARAMETER VesselData
+    Optional. The vessel's own data, loaded once into the new server
+    (vessel bootstrap, docs/vessel-bootstrap-design.md): "download" fetches
+    the package the office exported (navisuite:vessel-export) over the sync
+    link; a path loads a .navisuite-vessel file; "none" or empty loads
+    nothing (an empty server, for tests). If the load fails, the server is
+    still installed, sync stays paused, and artisan.cmd
+    navisuite:vessel-import loads it later.
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\deploy\windows\install-server.ps1 -VesselId 12 -RuntimeSource D:\navisuite-runtime
 #>
@@ -57,6 +66,7 @@ param(
     [string]$SyncCloudUrl,
     [string]$SupportAccounts,
     [string]$ImportSqlDump,
+    [string]$VesselData,
     [string[]]$FirewallRemoteAddress = @('LocalSubnet'),
     [switch]$IncludePublicProfile,
     [switch]$SkipFirewall,
@@ -293,7 +303,11 @@ if (-not (Test-Path -LiteralPath (Join-Path $paths.MySqlData 'mysql'))) {
     if (Get-ChildItem -LiteralPath $paths.MySqlData -Force | Select-Object -First 1) {
         throw "$($paths.MySqlData) is not empty but holds no MySQL data directory. Move its contents away and run again."
     }
-    if (-not $rootPassword) { throw 'MySQL needs initialising but the root password file already exists. Remove it only if no database was ever created.' }
+    # A run that failed after saving the root password but before creating
+    # the database leaves the password file and no database. No database
+    # exists (checked above), so that saved password is used to create it.
+    if (-not $rootPassword) { $rootPassword = Get-NsRootPassword $paths }
+    if (-not $rootPassword) { throw "MySQL needs initialising but the root password in $($paths.RootSecret) could not be read." }
     # The root password is set while the data directory is created, so root
     # never exists without one. The statement file is deleted straight away.
     $initFile = Join-Path $paths.Secrets 'init.sql'
@@ -350,7 +364,30 @@ Write-NsStep 'Application database and caches'
 Invoke-NsArtisan $paths @('config:clear') -Quiet | Out-Null
 Invoke-NsArtisan $paths @('migrate', '--force') | Out-Null
 Invoke-NsArtisan $paths @('sync:triggers', 'install') | Out-Null
-$ports = [int]((Invoke-NsMySqlRoot $paths "SELECT COUNT(*) FROM ``$dbName``.ports") | Select-Object -First 1)
+
+# The vessel's own data, once, before any service can start syncing. A
+# failed load does not stop the installation: sync stays paused
+# (--first-install) until navisuite:vessel-import has run.
+$vesselDataResult = Join-Path $Root 'setup\vessel-data-result.txt'
+Remove-Item -LiteralPath $vesselDataResult -Force -ErrorAction SilentlyContinue
+if ($VesselData -and $VesselData -ne 'none') {
+    Write-NsStep 'Vessel data'
+    $importArgs = if ($VesselData -eq 'download') {
+        @('navisuite:vessel-import', '--download', '--force', '--first-install')
+    } else {
+        @('navisuite:vessel-import', (Resolve-Path -LiteralPath $VesselData).Path, '--force', '--first-install')
+    }
+    $importCode = Invoke-NsArtisan $paths $importArgs -AllowFailure
+    if ($importCode -eq 0) {
+        Write-NsOk 'Vessel data loaded.'
+        Write-NsFile $vesselDataResult 'loaded'
+    } else {
+        Write-NsWarn "The vessel data was not loaded (see above). The server is installed, but sync stays paused until it is: $Root\artisan.cmd navisuite:vessel-import --download (or the path of a .navisuite-vessel file)."
+        Write-NsFile $vesselDataResult 'not loaded'
+    }
+}
+
+$ports =[int]((Invoke-NsMySqlRoot $paths "SELECT COUNT(*) FROM ``$dbName``.ports") | Select-Object -First 1)
 $unlocode = Join-Path $paths.Storage 'app\unlocode'
 if ($ports -eq 0 -and -not $SkipPortsImport -and (Test-Path -LiteralPath $unlocode)) {
     Write-NsInfo 'Loading the UN/LOCODE port list (one time, about a minute).'

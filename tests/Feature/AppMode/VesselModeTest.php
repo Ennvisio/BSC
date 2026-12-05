@@ -165,8 +165,9 @@ class VesselModeTest extends TestCase
 
     public function test_registration_and_password_reset_are_not_available_on_board(): void
     {
-        $this->get('/register')->assertStatus(403);
-        $this->post('/register')->assertStatus(403);
+        // PD-33: registration no longer exists at all (404 on both sides).
+        $this->get('/register')->assertNotFound();
+        $this->post('/register')->assertNotFound();
         $this->get('/password/reset')->assertStatus(403);
         $this->post('/password/email', ['email' => 'a@b.c'])->assertStatus(403);
     }

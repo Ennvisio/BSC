@@ -103,6 +103,63 @@ class PmsSyncTest extends BusinessSyncTestCase
         $this->assertSame(0, $this->onCloud(fn () => SyncConflict::query()->count()));
     }
 
+    /** A change made on board to a job that is waiting for approval. */
+    private function remarkOnBoard(string $jobId): void
+    {
+        $this->onShip(fn () => DB::table('pms_jobs')->where('id', $jobId)->update(['remark' => 'Added later on board', 'updated_at' => now()->addMinute()]));
+    }
+
+    private function assertApprovedWithTheShipsRemark(string $jobId): void
+    {
+        foreach (['onShip', 'onCloud'] as $server) {
+            $job = $this->$server(fn () => DB::table('pms_jobs')->where('id', $jobId)->first());
+            $this->assertSame([PmsJob::COMPLETED, 'Added later on board'], [$job->status, $job->remark], $server);
+            $this->assertNotNull($job->approved_by, $server);
+        }
+    }
+
+    public function test_the_offices_approval_stands_when_the_ship_changed_the_job_meanwhile_and_is_flagged(): void
+    {
+        $jobId = $this->plannedOnBoard();
+        $this->completeOnBoard($jobId);
+        $this->assertCycleOk();
+
+        $this->onCloud(fn () => $this->as('gm.srd@office.test')->postJson("/pms/jobs/{$jobId}/approve")->assertOk());
+        $this->remarkOnBoard($jobId);
+        $this->assertCycleOk();
+        $this->assertCycleOk();
+
+        $this->assertApprovedWithTheShipsRemark($jobId);
+        foreach (['onShip', 'onCloud'] as $server) {
+            $this->assertSame(['needs_review'], $this->$server(fn () => SyncConflict::query()->where('table_name', 'pms_jobs')->pluck('status')->all()), $server);
+        }
+    }
+
+    public function test_the_approval_is_kept_when_it_reaches_the_ship_before_the_ships_change_is_sent(): void
+    {
+        $jobId = $this->plannedOnBoard();
+        $this->completeOnBoard($jobId);
+        $this->assertCycleOk();
+        $this->onCloud(fn () => $this->as('gm.srd@office.test')->postJson("/pms/jobs/{$jobId}/approve")->assertOk());
+
+        $changed = false;
+        $this->network = function (string $path) use (&$changed, $jobId) {
+            if (! $changed && str_ends_with($path, '/pull')) {
+                $changed = true;
+                $this->remarkOnBoard($jobId);
+            }
+
+            return 'up';
+        };
+        $this->assertCycleOk();
+        $this->network = 'up';
+        $this->assertCycleOk();
+        $this->assertCycleOk();
+
+        $this->assertTrue($changed);
+        $this->assertApprovedWithTheShipsRemark($jobId);
+    }
+
     public function test_the_office_cannot_change_anything_else_on_a_job(): void
     {
         $jobId = $this->plannedOnBoard();

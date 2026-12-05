@@ -127,6 +127,8 @@ class NaviSuiteSecrets extends Command
             return $this->refuse("{$file} does not exist.");
         }
         $lines = file($file, FILE_IGNORE_NEW_LINES);
+        // Written back with the file's own line endings.
+        $eol = str_contains((string) file_get_contents($file), "\r\n") ? "\r\n" : "\n";
         $moved = [];
 
         foreach ((array) config('navisuite.secrets.map', []) as $name => $target) {
@@ -159,7 +161,7 @@ class NaviSuiteSecrets extends Command
             return self::SUCCESS;
         }
         if (! $this->option('keep-env')) {
-            SecretStore::writePrivateFile($file, implode(PHP_EOL, $lines).PHP_EOL);
+            SecretStore::writePrivateFile($file, implode($eol, $lines).$eol);
         }
         foreach ($moved as $line) {
             $this->info('Moved '.$line);

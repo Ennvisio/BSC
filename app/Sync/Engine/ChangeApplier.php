@@ -3,6 +3,7 @@
 namespace App\Sync\Engine;
 
 use App\Sync\Models\SyncConflict;
+use App\Sync\SensitiveValues;
 use App\Sync\SyncContext;
 use App\Sync\SyncRegistry;
 use Illuminate\Support\Facades\DB;
@@ -159,7 +160,7 @@ class ChangeApplier
         $side->checkScope($table, $event, $local->id, null);
 
         SyncContext::asOrigin($source, fn () => DB::table($table)->where('id', $local->id)->delete());
-        if ($this->rules->mergesColumns($table)) {
+        if ($this->rules->usesBases($table)) {
             $this->bases->forget($table, $localUuid);
         }
         $this->runHooksAfter($table, $event, $source, $local, null, $side);
@@ -267,17 +268,26 @@ class ChangeApplier
 
         $status = $refused ? self::MERGED : self::APPLIED;
         $pending = $side->pendingLocalChange($table, $localUuid);
-        if ($pending !== null && $this->rules->mergesColumns($table)) {
+        $retired = $pending === null || $this->rules->mergesColumns($table) ? [] : $this->officeRetirement($table, $local, $values, $side);
+        if ($pending !== null && $retired === [] && $this->rules->usesBases($table)) {
+            $held = $this->heldTransitions($table, $local, $values, $side);
+            if ($held !== []) {
+                $values = array_diff_key($values, $held);
+                $conflict = $this->recordConflict(SyncConflict::KIND_UPDATE_UPDATE, $event, $source, $side, SyncConflict::MERGED, $local, $event['values'], true,
+                    "Changed on both sides: this server's ".implode(', ', array_keys($held)).' stands against the older value from the '.$this->sender($side).'; waiting for a person to confirm.');
+            }
             $merge = $this->mergeColumns($event, $source, $side, $local, $values);
             $values = $merge['values'];
             $conflict = $merge['conflict'] ?? $conflict;
-            $status = $merge['status'];
+            $status = $held !== [] || $refused ? self::MERGED : $merge['status'];
+            // Derived values (an item's key) follow what is actually written.
+            $values = $values === [] ? [] : $this->runHooksBefore($table, array_diff_key($values, array_flip($this->rules->rule($table)['local_columns'])), $local, $side);
             if ($values === [] || $this->codec->same($local, $values)) {
                 $this->rememberBase($source, $table, $localUuid, $event['values']);
 
-                return $this->result($status === self::APPLIED ? self::UNCHANGED : $status, $note, $conflict);
+                return $this->result($status === self::APPLIED ? self::UNCHANGED : ($status === self::MERGED ? self::KEPT_LOCAL : $status), $note, $conflict);
             }
-        } elseif ($pending !== null && ($retired = $this->officeRetirement($table, $local, $values, $side)) !== []) {
+        } elseif ($pending !== null && $retired !== []) {
             // PD-68 option 1: the office's retirement stands; the vessel's
             // other values follow the table's rule.
             $keep = $this->rules->keepsLocal($table, $side->name(), $local->updated_at ?? null, $remoteUpdatedAt, false, false);
@@ -351,7 +361,8 @@ class ChangeApplier
         // (only changed here) or 'both'.
         $decision = [];
         foreach (array_keys($values) as $column) {
-            if ($column === 'updated_at' || $this->rules->ownerOf($table, $column) !== ReplicationRules::SHARED) {
+            // A column the sender did not send (one worked out here) is not a change of theirs.
+            if ($column === 'updated_at' || ! array_key_exists($column, $remote) || $this->rules->ownerOf($table, $column) !== ReplicationRules::SHARED) {
                 continue;
             }
             $l = $this->normalise($mine[$column] ?? null);
@@ -362,7 +373,11 @@ class ChangeApplier
             $decision[$column] = 'both'; // changed on both sides, or no way to tell
             if ($base !== null && array_key_exists($column, $base)) {
                 $b = $this->normalise($base[$column]);
-                $decision[$column] = $l === $b ? 'remote' : ($r === $b ? 'local' : 'both');
+                // A sensitive column's base is a fingerprint (RowBases): compare fingerprints.
+                [$lb, $rb] = SensitiveValues::isFingerprint($base[$column])
+                    ? [$this->fingerprinted($mine[$column] ?? null), $this->fingerprinted($remote[$column] ?? null)]
+                    : [$l, $r];
+                $decision[$column] = $lb === $b ? 'remote' : ($rb === $b ? 'local' : 'both');
             }
         }
 
@@ -391,28 +406,87 @@ class ChangeApplier
             return ['values' => $values, 'status' => self::APPLIED, 'conflict' => null];
         }
 
-        if ($keepLocal) {
-            foreach ($both as $column) {
-                unset($values[$column]);
+        // Which side's version each conflicting column keeps: the table's
+        // rule, unless a value stands whatever the rule says (PD-13).
+        $keep = array_fill_keys($both, $keepLocal);
+        $standing = [];
+        foreach ($this->rules->standingValues($table) as $rule) {
+            $column = $rule['column'];
+            if (! in_array($column, $both, true)) {
+                continue;
             }
+            $here = $side->name() === $rule['by'];
+            $theirs = $this->normalise($here ? ($mine[$column] ?? null) : ($remote[$column] ?? null));
+            $others = $this->normalise($here ? ($remote[$column] ?? null) : ($mine[$column] ?? null));
+            if ($theirs !== $rule['value'] || in_array($others, $rule['except'] ?? [], true)) {
+                continue;
+            }
+            $group = collect($this->rules->columnGroups($table))->first(fn ($g) => in_array($column, $g, true)) ?? [$column];
+            foreach (array_intersect($group, $both) as $member) {
+                $keep[$member] = $here;
+            }
+            $standing[] = "The {$rule['by']}'s \"{$rule['value']}\" stands.";
+        }
+
+        $kept = array_keys(array_filter($keep));
+        $taken = array_keys(array_filter($keep, fn ($k) => ! $k));
+        foreach ($kept as $column) {
+            unset($values[$column]);
         }
         $values = $this->laterUpdatedAt($local, $values);
 
-        $remoteOnly = array_diff(array_keys($values), ['updated_at', ...$both]);
-        $resolution = $keepLocal
-            ? ($remoteOnly === [] ? SyncConflict::KEPT_LOCAL : SyncConflict::MERGED)
-            : SyncConflict::TOOK_REMOTE;
+        // Other columns the sender's change actually alters here.
+        $remoteOnly = array_filter(array_diff(array_keys($values), ['updated_at', ...$both]),
+            fn ($c) => $this->normalise($mine[$c] ?? null) !== $this->normalise($remote[$c] ?? null));
+        $resolution = match (true) {
+            $kept === [] => SyncConflict::TOOK_REMOTE,
+            $taken === [] && $remoteOnly === [] => SyncConflict::KEPT_LOCAL,
+            default => SyncConflict::MERGED,
+        };
         $review = array_filter($both, fn ($c) => $this->rules->needsReview($table, $c)) !== [];
 
-        $winner = $keepLocal ? 'this server' : "the {$this->sender($side)}";
+        $sender = "the {$this->sender($side)}";
+        $winners = array_filter([
+            $kept === [] ? null : 'kept the values of this server'.($taken === [] ? '' : ' for '.implode(', ', $kept)),
+            $taken === [] ? null : "took the values of {$sender}".($kept === [] ? '' : ' for '.implode(', ', $taken)),
+        ]);
         $conflict = $this->recordConflict(SyncConflict::KIND_UPDATE_UPDATE, $event, $source, $side, $resolution, $local, $remote, $review,
-            'Changed on both sides: '.implode(', ', $both).". Kept the values of {$winner}".($review ? '; waiting for a person to confirm.' : '.'));
+            'Changed on both sides: '.implode(', ', $both).'. '.($standing === [] ? '' : implode(' ', $standing).' ')
+            .ucfirst(implode('; ', $winners)).($review ? '; waiting for a person to confirm.' : '.'));
 
         return [
             'values' => $values,
-            'status' => $keepLocal ? ($resolution === SyncConflict::KEPT_LOCAL ? self::KEPT_LOCAL : self::MERGED) : self::TOOK_REMOTE,
+            'status' => match ($resolution) {
+                SyncConflict::KEPT_LOCAL => self::KEPT_LOCAL,
+                SyncConflict::MERGED => self::MERGED,
+                default => self::TOOK_REMOTE,
+            },
             'conflict' => $conflict,
         ];
+    }
+
+    /**
+     * Columns where this server made a listed transition (the office
+     * approving a PMS job) that the owner's older value, sent without having
+     * seen it, would undo: the transition stands (decided 2026-12-05).
+     *
+     * @return array<string, mixed>
+     */
+    private function heldTransitions(string $table, object $local, array $values, ReceivingSide $side): array
+    {
+        $held = [];
+        foreach ($values as $column => $value) {
+            if ($this->rules->ownerOf($table, $column) !== $this->sender($side)) {
+                continue;
+            }
+            foreach ($this->rules->guardedTransitions($table, $column) as [$from, $to]) {
+                if ($this->normalise($local->{$column} ?? null) === $this->normalise($to) && $this->normalise($value) === $this->normalise($from)) {
+                    $held[$column] = $value;
+                }
+            }
+        }
+
+        return $held;
     }
 
     /** The receiver's own columns are never taken from the sender, except a listed transition. */
@@ -633,7 +707,7 @@ class ChangeApplier
 
     private function rememberBase(string $source, string $table, string $uuid, array $remote): void
     {
-        if ($this->rules->mergesColumns($table)) {
+        if ($this->rules->usesBases($table)) {
             $this->bases->remember($source, $table, $uuid, $remote);
         }
     }
@@ -667,6 +741,13 @@ class ChangeApplier
     private function uuidOf(string $table, object $row): string
     {
         return strtolower((string) $row->{$this->registry->uuidColumn($table)});
+    }
+
+    private function fingerprinted(mixed $value): ?string
+    {
+        $value = $this->normalise($value);
+
+        return $value === null ? null : SensitiveValues::fingerprintOf($value);
     }
 
     private function normalise(mixed $value): ?string

@@ -413,10 +413,7 @@ class RequisitionController extends Controller
 
         // Same counter + symbol format as the existing single-step flow
         // (HomeController@storeOrder) - unchanged, just generated later.
-        $counter = Order::where('vessel_id', $order->vessel_id)
-            ->whereYear('req_date', Carbon::now()->year)
-            ->where('ord_status', true)
-            ->count();
+        $counter = Order::submittedCount((int) $order->vessel_id, Carbon::now()->year);
         $counter += 1;
         if ($counter < 10) {
             $counter = '0'.$counter;

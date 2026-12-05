@@ -1012,7 +1012,7 @@ class ApprovedGuardsTest extends TestCase
     {
         $calls = [];
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path())) as $file) {
-            if ($file->isFile() && $file->getExtension() === 'php' && $file->getPathname() !== app_path('Sync/WrongSideEdits.php')
+            if ($file->isFile() && $file->getExtension() === 'php' && realpath($file->getPathname()) !== realpath(app_path('Sync/WrongSideEdits.php'))
                 && str_contains(file_get_contents($file->getPathname()), 'outsideTheApplication')) {
                 $calls[] = $file->getPathname();
             }

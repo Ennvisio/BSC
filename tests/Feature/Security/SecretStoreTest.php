@@ -44,15 +44,35 @@ class SecretStoreTest extends TestCase
         return app(SecretStore::class);
     }
 
+    /** The key-file protector, chosen explicitly: Windows would otherwise use DPAPI. */
+    private function useKeyFile(): void
+    {
+        config(['navisuite.secrets.protector' => 'sodium']);
+        $this->app->forgetInstance(SecretStore::class);
+    }
+
+    public function test_the_protector_chosen_for_this_system_never_stores_plaintext(): void
+    {
+        $this->store()->put('sync_node_token', self::TOKEN);
+
+        $raw = (string) file_get_contents($this->dir.'/sync_node_token.secret');
+        $this->assertStringStartsWith('NSSEC1:'.(PHP_OS_FAMILY === 'Windows' ? 'dpapi' : 'sodium').':', $raw);
+        $this->assertStringNotContainsString(self::TOKEN, $raw);
+        $this->assertStringNotContainsString(base64_encode(self::TOKEN), $raw);
+        $this->app->forgetInstance(SecretStore::class);
+        $this->assertSame(self::TOKEN, $this->store()->get('sync_node_token'));
+    }
+
     public function test_a_secret_is_stored_encrypted_and_read_back(): void
     {
+        $this->useKeyFile();
         $this->store()->put('sync_node_token', self::TOKEN);
 
         $file = $this->dir.'/sync_node_token.secret';
         $raw = (string) file_get_contents($file);
         $this->assertStringNotContainsString(self::TOKEN, $raw, 'never in plaintext on disk');
         $this->assertStringNotContainsString(base64_encode(self::TOKEN), $raw);
-        $this->assertStringStartsWith('NSSEC1:sodium:', $raw, 'off Windows: the key-file protector');
+        $this->assertStringStartsWith('NSSEC1:sodium:', $raw, 'the key-file protector');
         if (DIRECTORY_SEPARATOR === '/') {
             $this->assertSame('0600', substr(sprintf('%o', fileperms($file)), -4), 'owner only');
             $this->assertSame('0600', substr(sprintf('%o', fileperms($this->dir.'/secrets.key')), -4));
@@ -64,6 +84,7 @@ class SecretStoreTest extends TestCase
 
     public function test_a_secret_cannot_be_opened_with_another_key_or_when_damaged(): void
     {
+        $this->useKeyFile();
         $this->store()->put('db_password', 'database-secret');
         file_put_contents($this->dir.'/secrets.key', base64_encode(random_bytes(32))."\n");
         $this->app->forgetInstance(SecretStore::class);
@@ -166,6 +187,17 @@ class SecretStoreTest extends TestCase
 
         $this->artisan('navisuite:secrets', ['action' => 'status'])->doesntExpectOutputToContain(self::TOKEN)->assertSuccessful();
         $this->artisan('navisuite:secrets', ['action' => 'check'])->expectsOutputToContain('sync_node_token')->assertSuccessful();
+    }
+
+    public function test_importing_keeps_the_line_endings_of_the_env_file(): void
+    {
+        $env = $this->dir.'/test.env';
+        File::ensureDirectoryExists($this->dir);
+        file_put_contents($env, "APP_NAME=NaviSuite\r\nSYNC_NODE_TOKEN=".self::TOKEN."\r\n");
+
+        $this->artisan('navisuite:secrets', ['action' => 'import-env', '--env-file' => $env])->assertSuccessful()->run();
+
+        $this->assertSame("APP_NAME=NaviSuite\r\nSYNC_NODE_TOKEN=\r\n", file_get_contents($env));
     }
 
     public function test_set_asks_twice_at_a_hidden_prompt(): void

@@ -13,7 +13,9 @@ class SyncRetry extends Command
 
     public function handle(SyncMaintenance $maintenance): int
     {
-        $results = $maintenance->retry((bool) $this->option('failed'));
+        // In committed batches of 1,000, with progress: a large backlog no
+        // longer runs as one transaction (Windows shakedown, Checkpoint 13).
+        $results = $maintenance->retry((bool) $this->option('failed'), 1000, fn (string $m) => $this->line("  {$m}"));
         if ($results === []) {
             $this->info('Nothing is waiting.');
 

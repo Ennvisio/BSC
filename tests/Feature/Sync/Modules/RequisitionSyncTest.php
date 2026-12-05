@@ -145,7 +145,7 @@ class RequisitionSyncTest extends BusinessSyncTestCase
         });
     }
 
-    public function test_a_superintendent_rejecting_while_the_master_approves_keeps_the_ships_version_for_review(): void
+    public function test_an_office_rejection_stands_against_the_masters_approval_made_meanwhile(): void
     {
         $orderId = $this->draftOnBoard(['ME-100' => 4]);
         $uuid = $this->submitOnBoard($orderId);
@@ -160,15 +160,83 @@ class RequisitionSyncTest extends BusinessSyncTestCase
 
         foreach (['ship', 'cloud'] as $server) {
             $order = $this->row($server, 'orders', $uuid);
-            $this->assertSame('approved by master', $order->status, "{$server}: the holder (the ship) wins for now");
-            $this->assertNull($order->rejected_by, "{$server}: the rejection details went with the status");
-            $this->assertNull($order->rejection_reason);
+            $this->assertSame('rejected', $order->status, "{$server}: PD-13, the office's rejection stands");
+            $this->assertSame('Not budgeted', $order->rejection_reason, $server);
+            $this->assertNotNull($order->rejected_by, $server);
+            $this->on($server, function () use ($uuid, $server) {
+                $approval = DB::table('order_approvals')->where('order_id', $this->idOf('orders', $uuid))->first();
+                $this->assertSame($this->userId('master@mvtest.test'), (int) $approval->master_app, "{$server}: the master's signature is kept");
+            });
         }
         $conflict = $this->onCloud(fn () => SyncConflict::query()->where('table_name', 'orders')->sole());
-        $this->assertSame(['needs_review', 'took_remote'], [$conflict->status, $conflict->resolution], 'the office took the ship\'s version, provisionally');
-        $this->assertStringContainsString('status', $conflict->note);
-        $this->assertSame('Not budgeted', $conflict->local_values['rejection_reason'], 'the office\'s rejection is kept in the record for the reviewer');
+        $this->assertSame('needs_review', $conflict->status);
+        $this->assertStringContainsString('"rejected" stands', $conflict->note);
+        $this->assertSame('approved by master', $conflict->remote_values['status'], 'the ship\'s action is kept in the record for the reviewer');
         $this->assertSame(1, $this->onShip(fn () => SyncConflict::query()->where('status', 'needs_review')->count()), 'the crew see it too');
+    }
+
+    public function test_the_rejection_stands_on_board_too_when_the_ship_receives_it_first(): void
+    {
+        $orderId = $this->draftOnBoard(['ME-100' => 4]);
+        $uuid = $this->submitOnBoard($orderId);
+        $this->assertCycleOk();
+        $this->onCloud(fn () => $this->as('tech.supt@office.test')->postJson('/order/reject', ['id' => $this->idOf('orders', $uuid), 'reason' => 'Not budgeted'])->assertOk());
+
+        // The master approves after this cycle's push and before the pull is
+        // applied, so the rejection meets an unsent approval on board.
+        $approved = false;
+        $this->network = function (string $path) use (&$approved, $orderId) {
+            if (! $approved && str_ends_with($path, '/pull')) {
+                $approved = true;
+                $this->onShip(fn () => $this->approve('master@mvtest.test', $orderId)->assertOk());
+            }
+
+            return 'up';
+        };
+        $this->assertCycleOk();
+        $this->network = 'up';
+
+        $this->assertTrue($approved);
+        $this->assertSame('rejected', $this->row('ship', 'orders', $uuid)->status);
+        $onBoard = $this->onShip(fn () => SyncConflict::query()->where('table_name', 'orders')->where('detected_by', 'vessel')->sole());
+        $this->assertSame('approved by master', $onBoard->local_values['status'], 'the ship\'s action is kept in the record');
+
+        $this->assertCycleOk();
+        $this->assertCycleOk();
+        foreach (['ship', 'cloud'] as $server) {
+            $this->assertSame('rejected', $this->row($server, 'orders', $uuid)->status, $server);
+        }
+    }
+
+    public function test_a_receipt_confirmed_on_board_stays_when_the_office_rejects_meanwhile(): void
+    {
+        [$orderId, $uuid] = $this->withTheOffice(['ME-100' => 4]);
+        $this->officeReachesDelivery($uuid);
+        $this->onCloud(function () use ($uuid) {
+            $id = $this->idOf('orders', $uuid);
+            $line = (int) DB::table('order_items')->where('order_id', $id)->value('id');
+            $this->as('am.ssm@office.test')->postJson('/order/approve', ['id' => $id, 'deliver_qty' => [$line => 3]])->assertOk();
+        });
+        $this->assertCycleOk();
+
+        $this->onShip(function () use ($orderId) {
+            $line = (int) DB::table('order_items')->where('order_id', $orderId)->value('id');
+            $this->as('co@mvtest.test')->postJson('/order/approve', ['id' => $orderId, 'rcv_qty' => [$line => 3]])->assertOk();
+        });
+        $this->onCloud(fn () => $this->as('tech.supt@office.test')->postJson('/order/reject', ['id' => $this->idOf('orders', $uuid), 'reason' => 'Too late'])->assertOk());
+
+        $this->assertCycleOk();
+        $this->assertCycleOk();
+
+        foreach (['ship', 'cloud'] as $server) {
+            $order = $this->row($server, 'orders', $uuid);
+            $this->assertSame(['received', ProcurementStage::INVOICE_VERIFICATION], [$order->status, $order->procurement_stage], $server);
+            $this->assertNull($order->rejected_by, $server);
+            $this->assertSame(13, (int) $this->on($server, fn () => DB::table('vessel_items')->where('vessel_id', 7)->where('item_id', $this->itemId('ME-100'))->value('stock_qty')), $server);
+        }
+        $conflict = $this->onCloud(fn () => SyncConflict::query()->where('table_name', 'orders')->sole());
+        $this->assertSame('needs_review', $conflict->status);
+        $this->assertSame('Too late', $conflict->local_values['rejection_reason'], 'the office\'s rejection is kept for the office to settle');
     }
 
     public function test_ship_and_office_signing_their_own_columns_at_the_same_time_is_not_a_conflict(): void

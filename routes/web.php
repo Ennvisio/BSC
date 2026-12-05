@@ -3,7 +3,9 @@ Route::get('/', function () {
 	return redirect('/login');
 });
 
-Auth::routes();
+// PD-33 (approved 2026-12-05): no public self-registration, on the cloud
+// or on board. Only a Superadmin creates users (PD-71 A).
+Auth::routes(['register' => false]);
 
 Route::get('/home', 'HomeController@index')->name('home');
 Route::get('/home/vessel', 'HomeController@getVessels')->name('get.vessels');

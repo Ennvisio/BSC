@@ -168,7 +168,7 @@ class SyncServer
         // What the vessel will hold once it confirms this page, for merging
         // later changes to business records (RowBases).
         foreach ($page['events'] as $event) {
-            if ($event['values'] !== null && $this->rules->mergesColumns($event['table'])) {
+            if ($event['values'] !== null && $this->rules->usesBases($event['table'])) {
                 $this->bases->offer($node->node_id, $event['table'], $event['row_uuid'], $event['values'], $page['cursor']);
             }
         }

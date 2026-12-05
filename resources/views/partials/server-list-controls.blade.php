@@ -12,7 +12,7 @@
 	@if($withSearch ?? true)
 	<div class="srv-list-search-box">
 		<i class="fas fa-search"></i>
-		<input type="search" name="q" value="{{ $q ?? '' }}" class="form-control" placeholder="Search req. no, category, vessel, port, created by…" autocomplete="off">
+		<input type="search" name="q" value="{{ $q ?? '' }}" class="form-control" placeholder="{{ $placeholder ?? 'Search req. no, category, vessel, port, created by…' }}" autocomplete="off">
 	</div>
 	@elseif(!empty($q))
 	<input type="hidden" name="q" value="{{ $q }}">
@@ -53,9 +53,9 @@
 <div class="srv-list-footer">
 	<div>
 		@if($orders->total() > 0)
-		Showing <strong>{{ $orders->firstItem() }}</strong>&ndash;<strong>{{ $orders->lastItem() }}</strong> of <strong>{{ $orders->total() }}</strong> requisitions
+		Showing <strong>{{ $orders->firstItem() }}</strong>&ndash;<strong>{{ $orders->lastItem() }}</strong> of <strong>{{ $orders->total() }}</strong> {{ $noun ?? 'requisitions' }}
 		@else
-		No requisitions found.
+		No {{ $noun ?? 'requisitions' }} found.
 		@endif
 	</div>
 	@if($orders->hasPages())

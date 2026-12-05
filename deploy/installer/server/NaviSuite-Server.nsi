@@ -76,6 +76,13 @@ Var hCloudUrl
 Var hNodeId
 Var hSyncToken
 Var hFirewall
+Var VesselData      ; download | file | none (vessel bootstrap)
+Var VesselDataFile
+Var hVdDownload
+Var hVdFile
+Var hVdNone
+Var hVdPath
+Var hVdBrowse
 
 ; ------------------------------------------------------------------ log
 ; <Root>\setup\installer.log: one line per step of every run. The detailed
@@ -136,6 +143,7 @@ Var hFirewall
 !define MUI_DIRECTORYPAGE_TEXT_TOP "NaviSuite keeps its programs, database, uploaded files and backups in this folder. The path must not contain spaces."
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom SettingsPage SettingsLeave
+Page custom VesselDataPage VesselDataLeave
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "NaviSuite Server ${NS_VERSION}"
 !define MUI_FINISHPAGE_TEXT "$FinishText"
@@ -319,6 +327,93 @@ Function SettingsLeave
   ${EndIf}
 FunctionEnd
 
+; ------------------------------------------------------------------ vessel data
+; The vessel's own data, loaded once (vessel bootstrap,
+; docs/vessel-bootstrap-design.md): downloaded from the office, from a file,
+; or none (an empty server, for tests only).
+Function VesselDataPage
+  ${If} $Mode != "install"
+  ${OrIf} $AnswerFile != ""
+    Abort
+  ${EndIf}
+  !insertmacro MUI_HEADER_TEXT "Vessel data" "The vessel's crew, catalogue, stock, PMS, requisitions and certificates, loaded once from the office."
+  nsDialogs::Create 1018
+  Pop $0
+  ${NSD_CreateLabel} 0 0u 300u 20u "A new server starts with its vessel's own data, exported in the office (php artisan navisuite:vessel-export $VesselId). Where does it come from?"
+  ${NSD_CreateRadioButton} 0 26u 300u 12u "Download it from the office now (recommended)"
+  Pop $hVdDownload
+  ${NSD_CreateRadioButton} 0 44u 300u 12u "Load it from a file, for example on a USB stick:"
+  Pop $hVdFile
+  ${NSD_CreateText} 12u 60u 230u 12u "$VesselDataFile"
+  Pop $hVdPath
+  ${NSD_CreateBrowseButton} 247u 59u 53u 14u "Browse..."
+  Pop $hVdBrowse
+  ${NSD_OnClick} $hVdBrowse VesselDataBrowse
+  ${NSD_CreateRadioButton} 0 82u 300u 12u "None: an empty server (for tests only, never on a vessel)"
+  Pop $hVdNone
+  ${NSD_CreateLabel} 0 100u 300u 30u "If the data cannot be loaded now, the server is still installed and waits: it starts syncing only once the data is loaded (artisan.cmd navisuite:vessel-import)."
+
+  ; Downloading needs the office address and node from the previous page.
+  ${If} $CloudUrl == ""
+  ${OrIf} $NodeId == ""
+    EnableWindow $hVdDownload 0
+    ${If} $VesselData == "download"
+      StrCpy $VesselData ""
+    ${EndIf}
+  ${EndIf}
+  ${If} $VesselData == ""
+    ${If} $CloudUrl != ""
+    ${AndIf} $NodeId != ""
+      StrCpy $VesselData "download"
+    ${Else}
+      StrCpy $VesselData "file"
+    ${EndIf}
+  ${EndIf}
+  ${If} $VesselData == "download"
+    ${NSD_Check} $hVdDownload
+  ${ElseIf} $VesselData == "file"
+    ${NSD_Check} $hVdFile
+  ${Else}
+    ${NSD_Check} $hVdNone
+  ${EndIf}
+  nsDialogs::Show
+FunctionEnd
+
+Function VesselDataBrowse
+  nsDialogs::SelectFileDialog open "" "Vessel data (*.navisuite-vessel)|*.navisuite-vessel|All files|*.*"
+  Pop $0
+  ${If} $0 != ""
+    ${NSD_SetText} $hVdPath $0
+    ${NSD_Uncheck} $hVdDownload
+    ${NSD_Uncheck} $hVdNone
+    ${NSD_Check} $hVdFile
+  ${EndIf}
+FunctionEnd
+
+Function VesselDataLeave
+  ${NSD_GetText} $hVdPath $VesselDataFile
+  ${NSD_GetState} $hVdDownload $0
+  ${NSD_GetState} $hVdFile $1
+  ${If} $0 == ${BST_CHECKED}
+    StrCpy $VesselData "download"
+  ${ElseIf} $1 == ${BST_CHECKED}
+    StrCpy $VesselData "file"
+    ${If} $VesselDataFile == ""
+      MessageBox MB_ICONEXCLAMATION|MB_OK "Choose the vessel data file (.navisuite-vessel)."
+      Abort
+    ${EndIf}
+    ${IfNot} ${FileExists} "$VesselDataFile"
+      MessageBox MB_ICONEXCLAMATION|MB_OK "The vessel data file was not found:$\r$\n$VesselDataFile"
+      Abort
+    ${EndIf}
+  ${Else}
+    StrCpy $VesselData "none"
+    MessageBox MB_ICONEXCLAMATION|MB_YESNO|MB_DEFBUTTON2 "Install an empty server, without the vessel's data?$\r$\n$\r$\nThis is for tests only: the crew could not sign in or see their catalogue and PMS." IDYES vesselDataNoneConfirmed
+    Abort
+    vesselDataNoneConfirmed:
+  ${EndIf}
+FunctionEnd
+
 Function OpenClientKit
   ${If} $ClientKit != ""
     ExecShell "open" "$ClientKit"
@@ -371,6 +466,11 @@ Section "NaviSuite Server" SecMain
     ${EndIf}
     WriteINIStr "$AnswerFile" "sync" "CloudUrl" "$CloudUrl"
     WriteINIStr "$AnswerFile" "sync" "NodeId" "$NodeId"
+    ${If} $VesselData == "file"
+      WriteINIStr "$AnswerFile" "server" "VesselData" "$VesselDataFile"
+    ${ElseIf} $VesselData != ""
+      WriteINIStr "$AnswerFile" "server" "VesselData" "$VesselData"
+    ${EndIf}
   ${EndIf}
   ${If} $SyncToken != ""
     System::Call 'kernel32::SetEnvironmentVariable(t "NAVISUITE_SETUP_SYNC_TOKEN", t "$SyncToken") i .r0'
@@ -404,6 +504,7 @@ Section "NaviSuite Server" SecMain
   ReadINIStr $R3 "$INSTDIR\setup\last-result.ini" "result" "Log"
   ReadINIStr $ClientKit "$INSTDIR\setup\last-result.ini" "result" "ClientKit"
   ReadINIStr $R5 "$INSTDIR\setup\last-result.ini" "result" "Message"
+  ReadINIStr $R6 "$INSTDIR\setup\last-result.ini" "result" "VesselData"
   ${If} $ExitCode == "error"
     StrCpy $ExitCode 1
   ${EndIf}
@@ -443,7 +544,10 @@ Section "NaviSuite Server" SecMain
 
   StrCpy $FinishText "NaviSuite ${NS_VERSION} is installed ($Mode).$\r$\n$\r$\nCrew PCs open: $R1$\r$\nServer fingerprint: $R2$\r$\n$\r$\nInstaller for the crew PCs: $ClientKit$\r$\n$\r$\nLog: $R3"
   ${If} $ExitCode == 2
-    StrCpy $FinishText "NaviSuite ${NS_VERSION} is installed ($Mode), but the health check found problems. Read the log before the crew uses it:$\r$\n$R3$\r$\n$\r$\nCrew PCs open: $R1$\r$\nServer fingerprint: $R2"
+    StrCpy $FinishText "NaviSuite ${NS_VERSION} is installed ($Mode), but needs attention before the crew uses it:$\r$\n$R5$\r$\n$\r$\nCrew PCs open: $R1$\r$\nServer fingerprint: $R2$\r$\nLog: $R3"
+  ${EndIf}
+  ${If} $R6 != ""
+    StrCpy $FinishText "$FinishText$\r$\n$\r$\nVessel data: $R6"
   ${EndIf}
   !insertmacro Log "  done: $R1, fingerprint $R2"
   SetErrorLevel $ExitCode

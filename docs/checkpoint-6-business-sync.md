@@ -120,7 +120,7 @@ Rows are created and deleted only on board (orders, lines, approvals). Service r
 * a superintendent rejects while the master forwards;
 * a superintendent rejects while the raiser confirms receipt.
 
-So the vessel's version of the whole status group stands for now (roadmap 5.5, "holder wins"), and the conflict is flagged for a person on both servers. The office's rejection is kept in the conflict record. See question C6-1.
+Decided 2026-12-05 (PD-13): in the first case the office's rejection stands; in the second the receipt confirmed on board stays. Both are flagged for a person on both servers, and the losing side's action is kept in the conflict record. Other conflicts on the status group: the vessel's version stands (roadmap 5.5, "holder wins"), flagged.
 
 **Duplicates.** `req_no` is a natural key. A number already used in the office blocks the requisition and raises a `duplicate_key` conflict for review. It is never renumbered automatically (roadmap 5.7). A batch sent twice is answered from `sync_batches` and creates nothing twice.
 
@@ -173,13 +173,13 @@ Full suite: 437 passed, 9 failed, 10 skipped (the MySQL tests, which need a MySQ
 
 ## 9. Questions for the business (provisional rules in brackets)
 
-* **C6-1** A superintendent (or any office holder) rejecting while the ship acts on the same stage: who wins? [The ship's version, flagged for review on both servers.]
-* **C6-2** A stock movement from the vessel that does not add up with the office balance: adopt the vessel's figure or keep the office's? [Adopt, flagged for review.]
+* **C6-1** A superintendent (or any office holder) rejecting while the ship acts on the same stage: who wins? Decided 2026-12-05 (PD-13): the office rejection wins, except against a confirmed receipt.
+* **C6-2** A stock movement from the vessel that does not add up with the office balance: adopt the vessel's figure or keep the office's? Decided 2026-12-05 (PD-14): adopt, flagged for review.
 * **C6-3** Which catalog duplicates may be merged automatically? [Same item_key, as the importer does. Never for items without an article number.]
 * **C6-4** Super-admin editing an offline vessel's PMS in the office. [Blocked; only job approval is allowed.]
 * **C6-5** Support accounts that must sign in on board. [None: every shore user's password is withheld.]
 * **C6-6** item_qty corrected by the ship and by SRD at the same time. [The ship's value, flagged.] In today's code each side can only edit at its own stage, so this should not happen.
-* **C6-7** Certificates and surveys (Q3). [Newest wins, flagged for review.] Certificate files do not travel yet.
+* **C6-7** Certificates and surveys (Q3). [Newest wins, flagged for review.] Certificate files do not travel yet. *Since 2026-12-05 (PD-59 A): certificates and surveys are merged field by field; a field changed on both sides goes to the newest and is flagged.*
 
 ## 10. Known limits
 

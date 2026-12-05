@@ -220,6 +220,8 @@ class AttachmentController extends Controller
      */
     public function view(Request $request, Attachment $attachment)
     {
+        // PD-23: only people who can see a record the file belongs to.
+        abort_unless($attachment->isViewableBy($request->user()), 403);
         abort_unless(Storage::disk('local')->exists($attachment->path), 404);
 
         if ($request->boolean('download')) {

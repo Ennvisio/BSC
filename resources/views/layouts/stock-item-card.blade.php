@@ -60,7 +60,7 @@
 								{{ $m->stockConsumption->typeLabel() }}: {{ \Illuminate\Support\Str::limit($m->stockConsumption->purpose, 50) }}
 								@if($m->stockConsumption->department)<br><span class="text-muted" style="font-size:11.5px;">{{ $m->stockConsumption->department }}</span>@endif
 								@if($m->pmsJobId)
-								<br><a href="{{ route('pms.jobs.show', $m->pmsJobId) }}">View PMS job</a>
+								<br><a href="{{ route('pms.jobs.index', ['vessel_id' => $m->vessel_id ?? ($vessel->id ?? null), 'open' => $m->pmsJobId]) }}">View PMS job</a>
 								@endif
 								@if($m->stockConsumption->attachments->isNotEmpty())
 								<br>

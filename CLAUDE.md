@@ -64,7 +64,7 @@ safely with the cloud when the link is up. Pieces:
   `ServiceRequisitionApproval` has `$guarded = []`, SQL dumps still
   tracked); password hashes stored in `sync_row_bases` (PD-37 item 2);
   database backups have no checksum or test restore; `vessel_surveys` is
-  in no sync module; PD-13 must be decided before `@requisitions` goes on.
+  in no sync module (fixed 2026-12-02); PD-13 was decided and built 2026-12-05.
 - Decided but **not built**: PD-21 (own photo and signature on board),
   PD-17 (certificates and surveys vessel-managed), PD-59 A beyond
   refused-change flagging, PD-36 cascade review and MySQL tests.

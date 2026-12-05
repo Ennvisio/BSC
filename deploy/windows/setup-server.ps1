@@ -74,7 +74,7 @@ $log = Join-Path $logDir ('setup-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.lo
 Start-Transcript -Path $log | Out-Null
 
 $script:refused = $false
-$result = [ordered]@{ Status = 'failed'; Mode = ''; Version = ''; Release = ''; Url = ''; Fingerprint = ''; ClientKit = ''; Log = $log; Message = '' }
+$result = [ordered]@{ Status = 'failed'; Mode = ''; Version = ''; Release = ''; Url = ''; Fingerprint = ''; ClientKit = ''; Log = $log; Message = ''; VesselData = '' }
 
 function Stop-NsRefused([string]$Message) { $script:refused = $true; throw $Message }
 
@@ -393,6 +393,21 @@ try {
         if (Test-Path -LiteralPath (Join-Path $paths.MySqlData 'mysql')) {
             Write-NsWarn "A MySQL data directory already exists in $($paths.MySqlData); it is kept and used."
         }
+        # The vessel's own data (vessel bootstrap). Default: download it when
+        # the office connection is given, otherwise none.
+        $canDownload = [bool]($answers['sync.cloudurl'] -and $answers['sync.nodeid'] -and $token)
+        $vesselData = "$($answers['server.vesseldata'])".Trim()
+        if (-not $vesselData) { $vesselData = if ($canDownload) { 'download' } else { 'none' } }
+        if ($vesselData -eq 'download' -and -not $canDownload) {
+            Stop-NsRefused 'Downloading the vessel data needs the office address, the sync node id and the token ([sync] in the answer file).'
+        }
+        if ($vesselData -notin @('download', 'none') -and -not (Test-Path -LiteralPath $vesselData -PathType Leaf)) {
+            Stop-NsRefused "Vessel data file not found: $vesselData"
+        }
+        if ($vesselData -ne 'none' -and $answers['server.importsqldump']) {
+            Stop-NsRefused 'Use either ImportSqlDump or VesselData in the answer file, not both.'
+        }
+        Write-NsInfo "Vessel data: $(switch ($vesselData) { 'download' { 'downloaded from the office' } 'none' { 'none (an empty server: for tests only)' } default { "from $vesselData" } })."
         Write-NsOk "New server for vessel $($answers['server.vesselid']) in $Root."
     }
 
@@ -417,10 +432,17 @@ try {
         if (-not (Get-NsBool $answers 'server.firewall' $true)) { $params.SkipFirewall = $true }
         if (Get-NsBool $answers 'server.includepublicprofile' $false) { $params.IncludePublicProfile = $true }
         if (Get-NsBool $answers 'server.uselocalsystem' $false) { $params.UseLocalSystem = $true }
+        $params.VesselData = $vesselData
         $params = Add-NsSyncParams $params
         $global:LASTEXITCODE = 0
         & $installScript @params
         $code = $LASTEXITCODE
+        $vesselDataResult = Join-Path $Root 'setup\vessel-data-result.txt'
+        $result.VesselData = if (Test-Path -LiteralPath $vesselDataResult) { ([IO.File]::ReadAllText($vesselDataResult)).Trim() } else { 'none' }
+        if ($result.VesselData -eq 'not loaded') {
+            $result.Message += "The vessel data was not loaded, so sync waits: run $Root\artisan.cmd navisuite:vessel-import --download (or with the path of the package file) as administrator. "
+            if ($code -eq 0) { $code = 2 }
+        }
         Copy-Item -LiteralPath (Join-Path $runtimeDir 'runtime.json') -Destination (Join-Path $paths.Runtime 'runtime.json') -Force
     } elseif ($mode -eq 'reinstall') {
         Write-NsStep 'Bringing back the services of the server installed before'

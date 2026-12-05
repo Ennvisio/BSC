@@ -28,12 +28,18 @@ class BackgroundServicesTest extends TestCase
         return $schedule;
     }
 
+    /** The scheduled command ends with artisan, quoted as this system quotes it (' or "), and $arguments. */
+    private function assertArtisanCommand(string $arguments, string $command): void
+    {
+        $this->assertMatchesRegularExpression('/artisan[\'"] '.preg_quote($arguments, '/').'$/', $command);
+    }
+
     public function test_the_clouds_schedule_is_unchanged(): void
     {
         $events = $this->scheduleFor('cloud')->events();
 
         $this->assertCount(1, $events);
-        $this->assertStringEndsWith("artisan' pms:refresh-jobs", $events[0]->command);
+        $this->assertArtisanCommand('pms:refresh-jobs', $events[0]->command);
         $this->assertSame('15 0 * * *', $events[0]->expression);
     }
 
@@ -42,7 +48,7 @@ class BackgroundServicesTest extends TestCase
         $events = $this->scheduleFor('vessel', 7)->events();
 
         $this->assertCount(3, $events);
-        $this->assertStringEndsWith("artisan' pms:refresh-jobs --vessel=7", $events[0]->command);
+        $this->assertArtisanCommand('pms:refresh-jobs --vessel=7', $events[0]->command);
         $this->assertSame(['navisuite:scheduler-heartbeat', 'navisuite:queue-heartbeat'], [$events[1]->description, $events[2]->description]);
         $this->assertSame('* * * * *', $events[1]->expression);
         $this->assertInstanceOf(CallbackEvent::class, $events[1]);
@@ -56,12 +62,12 @@ class BackgroundServicesTest extends TestCase
             $events = $this->scheduleFor($mode, $mode === 'vessel' ? 7 : null)->events();
             $this->assertCount($count, $events);
             [$prune, $health, $verify] = array_slice($events, -3);
-            $this->assertStringEndsWith("artisan' sync:prune", $prune->command);
+            $this->assertArtisanCommand('sync:prune', $prune->command);
             $this->assertSame('30 3 * * *', $prune->expression);
             // Checkpoint 7: monitoring and the nightly integrity check.
-            $this->assertStringEndsWith("artisan' sync:health --log", $health->command);
+            $this->assertArtisanCommand('sync:health --log', $health->command);
             $this->assertSame('*/15 * * * *', $health->expression);
-            $this->assertStringEndsWith("artisan' sync:files verify", $verify->command);
+            $this->assertArtisanCommand('sync:files verify', $verify->command);
             $this->assertSame('0 4 * * *', $verify->expression);
         }
     }

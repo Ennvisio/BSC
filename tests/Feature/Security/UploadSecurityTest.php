@@ -37,7 +37,7 @@ class UploadSecurityTest extends FileSyncTestCase
             foreach ([
                 'report.pdf' => '<html><script>alert(document.cookie)</script></html>',
                 'shell.php' => $this->pdf(),
-                'photo.jpg' => "<?php system(\$_GET['c']); ?>",
+                'photo.jpg' => "<?php echo 'x'; ?>",
                 'image.svg' => '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>',
             ] as $name => $content) {
                 $this->libraryUpload($name, $content)->assertSessionHasErrors('file');

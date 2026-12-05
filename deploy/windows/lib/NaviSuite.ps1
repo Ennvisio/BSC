@@ -97,7 +97,7 @@ function Get-NsJunctions($Paths) {
 
 function New-NsFolders($Paths) {
     $folders = @(
-        $Paths.App, $Paths.Data, $Paths.Runtime, $Paths.Config, $Paths.Secrets, $Paths.AppSecrets,
+        $Paths.App, $Paths.Data, $Paths.MySqlData, $Paths.Runtime, $Paths.Config, $Paths.Secrets, $Paths.AppSecrets,
         $Paths.Storage, $Paths.Images, $Paths.Backups, $Paths.Logs, $Paths.Tmp,
         (Join-Path $Paths.Tmp 'mysql'),
         (Join-Path $Paths.Images 'cert_copy'), (Join-Path $Paths.Images 'signature'), (Join-Path $Paths.Images 'userphoto'),

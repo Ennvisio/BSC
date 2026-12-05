@@ -10,6 +10,7 @@ use App\Sync\SyncCursors;
 use App\Sync\SyncRegistry;
 use App\Sync\SyncSql;
 use App\Sync\SyncState;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -82,14 +83,50 @@ class SyncMaintenance
      *
      * @return array<string, array{applied: int, deferred: int, failed: int}> per source node
      */
-    public function retry(bool $includeFailed): array
+    /**
+     * Applies waiting (and, with $includeFailed, failed) received changes
+     * again, in committed batches of $batch, oldest first. A change waiting
+     * for one that comes later in the same pass is caught by the next pass;
+     * passes repeat while they make progress. Finished batches are kept if
+     * the run is stopped, and memory stays small whatever the backlog (the
+     * Windows shakedown had 100,000 waiting changes, which one transaction
+     * could not finish on a 4 GB PC).
+     *
+     * @param  Closure(string): void|null  $progress
+     * @return array<string, array{applied: int, deferred: int, failed: int}> per source node: applied in this run, still waiting, failed
+     */
+    public function retry(bool $includeFailed, int $batch = 1000, ?Closure $progress = null): array
     {
         $statuses = $includeFailed ? [SyncInboxEvent::STATUS_DEFERRED, SyncInboxEvent::STATUS_FAILED] : [SyncInboxEvent::STATUS_DEFERRED];
         $sources = SyncInboxEvent::query()->whereIn('status', $statuses)->distinct()->pluck('source_node');
         $results = [];
 
         foreach ($sources as $source) {
-            $results[$source] = DB::transaction(fn () => $this->processor->retryDeferred($source, $this->sideFor($source), $includeFailed, 100000));
+            $side = $this->sideFor($source);
+            $applied = 0;
+            for ($pass = 1; $pass <= 10; $pass++) {
+                $appliedThisPass = 0;
+                $after = 0;
+                do {
+                    $r = DB::transaction(fn () => $this->processor->retryBatch($source, $side, $includeFailed, $after, $batch));
+                    $done = $r['last_id'] === $after;
+                    $after = $r['last_id'];
+                    $appliedThisPass += $r['applied'];
+                    if (! $done && $progress) {
+                        $progress('Applied '.($applied + $appliedThisPass).' so far.');
+                    }
+                } while (! $done);
+                $applied += $appliedThisPass;
+                $waiting = SyncInboxEvent::query()->where('source_node', $source)->where('status', SyncInboxEvent::STATUS_DEFERRED)->exists();
+                if ($appliedThisPass === 0 || ! $waiting) {
+                    break;
+                }
+            }
+            $results[$source] = [
+                'applied' => $applied,
+                'deferred' => SyncInboxEvent::query()->where('source_node', $source)->where('status', SyncInboxEvent::STATUS_DEFERRED)->count(),
+                'failed' => SyncInboxEvent::query()->where('source_node', $source)->where('status', SyncInboxEvent::STATUS_FAILED)->count(),
+            ];
         }
 
         return $results;

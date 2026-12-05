@@ -68,6 +68,7 @@ class ReplicationRules
                 'review' => $rule['review'] ?? false,
                 'together' => array_values(array_map('array_values', (array) ($rule['together'] ?? []))),
                 'guarded' => (array) ($rule['guarded'] ?? []),
+                'stands' => array_values((array) ($rule['stands'] ?? [])),
                 'append_only' => (bool) ($rule['append_only'] ?? false),
                 'creates' => $rule['creates'] ?? null,
                 'deletes' => $rule['deletes'] ?? null,
@@ -203,9 +204,44 @@ class ReplicationRules
         return $this->rule($table)['together'] ?? [];
     }
 
-    /** Whether a conflict on this table (or on this column of it) waits for a person. */
+    /**
+     * Values that win a conflict whatever the table's rule says: when both
+     * sides changed 'column' and the side 'by' set it to 'value', that side's
+     * version of the column (and its group) stands, unless the other side's
+     * value is listed in 'except'. PD-13: an office rejection of a requisition,
+     * except against a receipt the ship confirmed.
+     *
+     * @return list<array{column: string, value: string, by: string, except: list<string>}>
+     */
+    public function standingValues(string $table): array
+    {
+        return $this->rule($table)['stands'] ?? [];
+    }
+
+    /**
+     * Whether the values both sides last agreed on are kept for this table
+     * (RowBases), so a conflict is recognised from them rather than from
+     * clocks: every table merged column by column, and every other table
+     * both sides change (PD-59 A). Permanent records never change.
+     */
+    public function usesBases(string $table): bool
+    {
+        $rule = $this->rule($table);
+
+        return $rule !== null && ($rule['columns'] !== null || ($rule['direction'] === self::BOTH && ! $rule['append_only']));
+    }
+
+    /**
+     * Whether a conflict on this table (or on this column of it) waits for a
+     * person. PD-59 A (option 2): on a table both sides change, every
+     * conflict settled automatically does; only the bookkeeping columns
+     * saying who saved a record, and when it was made, do not by themselves.
+     */
     public function needsReview(string $table, ?string $column = null): bool
     {
+        if (($this->rule($table)['direction'] ?? null) === self::BOTH) {
+            return ! in_array($column, ['created_at', 'updated_by'], true);
+        }
         $review = $this->rule($table)['review'] ?? false;
 
         return is_array($review) ? $column !== null && in_array($column, $review, true) : (bool) $review;

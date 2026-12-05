@@ -207,12 +207,20 @@ class DiscoveryTest extends TestCase
         $process->start();
 
         try {
-            $client = stream_socket_client("udp://127.0.0.1:{$port}", $errno, $errstr);
-            stream_set_timeout($client, 0, 300_000);
+            // A new socket for each try: on Windows a socket whose question
+            // met nobody listening yet cannot be read again.
+            $client = null;
             $reply = null;
-            for ($i = 0; $i < 40 && $reply === null; $i++) {
-                fwrite($client, $this->request());
-                $data = fread($client, 2048);
+            $deadline = microtime(true) + 15;
+            while ($reply === null && microtime(true) < $deadline) {
+                if ($client !== null) {
+                    fclose($client);
+                    usleep(200_000);
+                }
+                $client = stream_socket_client("udp://127.0.0.1:{$port}", $errno, $errstr);
+                stream_set_timeout($client, 0, 300_000);
+                @fwrite($client, $this->request());
+                $data = @fread($client, 2048);
                 if (is_string($data) && $data !== '') {
                     $reply = json_decode($data, true);
                 }
@@ -251,9 +259,13 @@ class DiscoveryTest extends TestCase
     /** @return array{file: string, fingerprint: string} */
     private function makeCertificate(): array
     {
-        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
-        $csr = openssl_csr_new(['commonName' => 'NaviSuite Test CA'], $key, ['digest_alg' => 'sha256']);
-        $cert = openssl_csr_sign($csr, null, $key, 30, ['digest_alg' => 'sha256']);
+        // Its own minimal configuration: PHP on Windows finds no openssl.cnf by itself.
+        $config = tempnam(sys_get_temp_dir(), 'cnf');
+        file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n");
+        $options = ['config' => $config, 'digest_alg' => 'sha256'];
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA, 'config' => $config]);
+        $csr = openssl_csr_new(['commonName' => 'NaviSuite Test CA'], $key, $options);
+        $cert = openssl_csr_sign($csr, null, $key, 30, $options);
         openssl_x509_export($cert, $pem);
         $file = tempnam(sys_get_temp_dir(), 'ca').'.crt';
         file_put_contents($file, $pem);

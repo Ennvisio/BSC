@@ -322,12 +322,17 @@ return [
 
         // Raised on board; each stage writes its own columns. The status
         // and rejection details are the "baton": normally only the holder
-        // of the requisition changes them. When both sides did (a
-        // superintendent rejecting while the master forwards), the vessel's
-        // version stands for now, as the ship held the requisition at every
-        // stage where that can happen (roadmap 5.5 "holder wins"), and the
-        // conflict waits for a person. See docs, question C6-1.
+        // of the requisition changes them. When both sides did, the conflict
+        // waits for a person and:
+        //  - PD-13 (decided 2026-12-05): an office rejection stands against
+        //    a ship action (a superintendent rejecting while the master
+        //    approves);
+        //  - except a receipt the ship has confirmed: the goods are on board,
+        //    so the receipt stays and the office's rejection is kept in the
+        //    conflict record;
+        //  - otherwise the vessel's version stands (roadmap 5.5 "holder wins").
         'orders' => ['direction' => 'both', 'conflict' => 'vessel', 'creates' => 'vessel', 'deletes' => 'vessel',
+            'stands' => [['column' => 'status', 'value' => 'rejected', 'by' => 'cloud', 'except' => ['received']]],
             'columns' => [
                 'cloud' => ['deliver_date', 'status_from_am', 'official_remarks', 'official_remarks_by', 'official_remarks_at'],
                 'shared' => ['status', 'procurement_stage', 'rejected_by', 'rejected_by_role', 'rejected_at_stage', 'rejected_at', 'rejection_reason', 'updated_by'],
@@ -530,7 +535,9 @@ return [
             'pms_jobs', 'pms_required_parts', 'pms_used_parts'],
         'requisitions' => ['orders', 'order_items', 'order_approvals', 'order_form_parts', 'order_form_part_edits',
             'order_item_quantity_changes', 'order_procurement_steps', 'order_invoices',
-            'vessel_equipment', 'vessel_certificates', 'vessel_certificate_copies', 'service_requisitions', 'service_requisition_items',
+            // vessel_surveys next to vessel_certificates (PD-17: both kept by the
+            // vessel; it had a rule but was in no module, so it never synced).
+            'vessel_equipment', 'vessel_certificates', 'vessel_certificate_copies', 'vessel_surveys', 'service_requisitions', 'service_requisition_items',
             'service_requisition_approvals', 'service_requisition_procurement_steps', 'service_requisition_invoices'],
         // Needs @requisitions and @inventory (the links point at their records).
         'attachments' => ['attachments', 'attachment_order_item', 'attachment_stock_consumption', 'attachment_order_step',

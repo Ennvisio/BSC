@@ -159,4 +159,69 @@ class Attachment extends Model
 
         return round($bytes / (1024 * 1024), 1).' MB';
     }
+
+    /**
+     * PD-23 (approved 2026-12-05): who may open this file. The uploader
+     * always; office users as before (they can see every vessel's
+     * requisitions, see OrderPrintController::authorizeViewer()); a ship
+     * user only when the file is linked to a record of their own vessel.
+     * A user with no role sees only their own uploads.
+     */
+    public function isViewableBy(?User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+        if ($this->uploaded_by !== null && (int) $this->uploaded_by === (int) $user->id) {
+            return true;
+        }
+
+        $role = $user->role;
+        if ($role === null) {
+            return false;
+        }
+        if ($role->vessel_id === null) {
+            return $role->user_type !== 'ship';
+        }
+
+        return in_array((int) $role->vessel_id, $this->linkedVesselIds(), true);
+    }
+
+    /**
+     * The vessels whose records this file is linked to: requisition lines,
+     * procurement stages, stock consumptions and service requisition stages.
+     *
+     * @return list<int>
+     */
+    public function linkedVesselIds(): array
+    {
+        $links = [
+            'attachment_order_item' => fn () => DB::table('attachment_order_item as a')
+                ->join('order_items as i', 'i.id', '=', 'a.order_item_id')
+                ->join('orders as o', 'o.id', '=', 'i.order_id')
+                ->where('a.attachment_id', $this->id)->pluck('o.vessel_id'),
+            'attachment_order_step' => fn () => DB::table('attachment_order_step as a')
+                ->join('order_procurement_steps as s', 's.id', '=', 'a.order_procurement_step_id')
+                ->join('orders as o', 'o.id', '=', 's.order_id')
+                ->where('a.attachment_id', $this->id)->pluck('o.vessel_id'),
+            'attachment_stock_consumption' => fn () => DB::table('attachment_stock_consumption as a')
+                ->join('stock_consumptions as c', 'c.id', '=', 'a.stock_consumption_id')
+                ->where('a.attachment_id', $this->id)->pluck('c.vessel_id'),
+            'attachment_service_req_step' => fn () => DB::table('attachment_service_req_step as a')
+                ->join('service_requisition_procurement_steps as s', 's.id', '=', 'a.step_id')
+                ->join('service_requisitions as r', 'r.id', '=', 's.service_requisition_id')
+                ->where('a.attachment_id', $this->id)->pluck('r.vessel_id'),
+        ];
+
+        $vessels = [];
+        foreach ($links as $table => $query) {
+            if (Schema::hasTable($table)) {
+                foreach ($query() as $vessel) {
+                    $vessels[] = (int) $vessel;
+                }
+            }
+        }
+
+        return array_values(array_unique($vessels));
+    }
 }

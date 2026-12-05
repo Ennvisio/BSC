@@ -97,6 +97,12 @@ class SyncAgent
             throw new SyncProtocolException(implode(' ', $problems));
         }
 
+        // Vessel bootstrap: while (or after a failed) navisuite:vessel-import,
+        // the server holds only part of its data. Nothing syncs until it is done.
+        if (($this->state->get(\App\Sync\Bootstrap\VesselImporter::STATE)['status'] ?? null) === \App\Sync\Bootstrap\VesselImporter::IN_PROGRESS) {
+            return ['skipped' => 'The vessel data is not loaded yet, or its loading did not finish (navisuite:vessel-import). Sync waits until it is.'];
+        }
+
         $lock = Cache::lock(self::LOCK, 1800);
         if (! $lock->get()) {
             return ['skipped' => 'Another sync cycle is running.'];
@@ -376,7 +382,7 @@ class SyncAgent
         );
 
         foreach (json_decode($batch->body ?? '[]', true)['events'] ?? [] as $event) {
-            if (($event['values'] ?? null) !== null && ! in_array($event['event_id'], $notAsSent, true) && $this->rules->mergesColumns($event['table'])) {
+            if (($event['values'] ?? null) !== null && ! in_array($event['event_id'], $notAsSent, true) && $this->rules->usesBases($event['table'])) {
                 $this->bases->remember($cloud, $event['table'], $event['row_uuid'], $event['values']);
             }
         }

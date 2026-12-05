@@ -607,10 +607,41 @@ public function deleteCertificateCategory(Request $request)
   return response()->json(['message' => 'Category removed.']);
 }
 
-public function getItem(){
+/** The catalogue holds hundreds of thousands of items, so the list is paged
+ * and searched on the server (the same "Show entries" as the requisition lists). */
+public function getItem(Request $request){
   $categories=Category::orderBy('created_at','desc')->where('status',true)->get();
-  $items=Item::orderBy('created_at','desc')->where('status',true)->get();
-  return view('layouts.item',compact('categories','items'));
+  $q = trim((string) $request->query('q', ''));
+  $perPageChoice = $this->requisitionPerPage($request);
+  $query = Item::with('category')->where('status',true)->orderBy('created_at','desc')->orderBy('id','desc');
+  if ($q !== '') {
+    $like = $this->likeTerm($q);
+    $query->where(function ($w) use ($like) {
+      $w->where('name','like',$like)
+        ->orWhere('impa_code','like',$like)
+        ->orWhere('unit','like',$like)
+        ->orWhereHas('category', fn ($c) => $c->where('name','like',$like));
+    });
+  }
+  // Optional filters; both start at "All", so the page opens as before.
+  // A catalogue item belongs to no vessel: "vessel" means the items in that
+  // vessel's stock (vessel_items). Ship users only get their own vessel.
+  $ownVessel = auth()->user()->role->vessel_id ?? null;
+  $vessels = Vessel::where('status',true)->when($ownVessel, fn ($v) => $v->where('id',$ownVessel))->orderBy('name')->get();
+  $ship_id = (int) $request->query('ship_id', 0);
+  if ($ship_id && ! $vessels->contains('id', $ship_id)) {
+    $ship_id = 0;
+  }
+  $cat_id = (int) $request->query('cat_id', 0);
+  if ($cat_id) {
+    $query->where('category_id', $cat_id);
+  }
+  if ($ship_id) {
+    $query->whereExists(fn ($e) => $e->select(DB::raw(1))->from('vessel_items')
+      ->whereColumn('vessel_items.item_id','items.id')->where('vessel_items.vessel_id',$ship_id));
+  }
+  $items = $this->paginateRequisitions($query, $perPageChoice);
+  return view('layouts.item',compact('categories','items','q','perPageChoice','vessels','ship_id','cat_id'));
 }
 public function getCategory(){
   $categories=Category::orderBy('created_at','desc')->where('status',true)->get();
@@ -871,8 +902,7 @@ public function storeOrder(Request $request)
   // return $request->all();
   $counter=0;
   $cat=Category::findOrFail($request->Category_Name);
-  $counter=Order::where('vessel_id',auth()->user()->role->vessel->id)
-  ->whereYear('req_date',Carbon::now()->year)->where('ord_status',true)->count();
+  $counter=Order::submittedCount((int) auth()->user()->role->vessel->id, Carbon::now()->year);
   $counter+=1;
   if($counter<10)
   {
