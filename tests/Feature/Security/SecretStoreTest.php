@@ -116,9 +116,21 @@ class SecretStoreTest extends TestCase
 
     public function test_dpapi_is_only_offered_where_it_works(): void
     {
-        $reason = (new DpapiProtector)->unavailableReason();
+        $dpapi = new DpapiProtector;
+        $reason = $dpapi->unavailableReason();
         if (PHP_OS_FAMILY === 'Windows') {
-            $this->markTestSkipped('Covered on the Windows server itself (navisuite:secrets check).');
+            // Windows: DPAPI is chosen exactly when this PHP can call it, and
+            // then it really protects (the vessel server's own check is
+            // navisuite:secrets check).
+            $this->assertSame($reason === null ? 'dpapi' : 'sodium', $this->store()->protector()->name());
+            if ($reason === null) {
+                $sealed = $dpapi->protect(self::TOKEN);
+                $this->assertNotSame(self::TOKEN, $sealed);
+                $this->assertStringNotContainsString(self::TOKEN, $sealed);
+                $this->assertSame(self::TOKEN, $dpapi->unprotect($sealed));
+            }
+
+            return;
         }
         $this->assertSame('DPAPI exists on Windows only.', $reason);
         $this->assertSame('sodium', $this->store()->protector()->name());
