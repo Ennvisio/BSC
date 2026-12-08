@@ -33,6 +33,15 @@ return [
     'vessel_id' => env('APP_VESSEL_ID'),
 
     /*
+    | Proxies whose X-Forwarded-* headers are believed (App\Http\Middleware\
+    | TrustProxies). The cloud sits behind the VPS proxy, so it trusts it
+    | ('*') and sees https. A vessel server is reached directly by the crew
+    | PCs, so it trusts none: a crew PC cannot pretend to be 127.0.0.1.
+    | TRUSTED_PROXIES: '*', or comma-separated addresses; empty = none.
+    */
+    'trusted_proxies' => env('TRUSTED_PROXIES', env('APP_MODE', 'cloud') === 'vessel' ? '' : '*'),
+
+    /*
     | Comma-separated e-mail addresses of shore accounts that may still sign
     | in on a vessel server, for remote support. They are read-only there.
     */

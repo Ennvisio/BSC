@@ -28,8 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
         channels: __DIR__.'/../routes/channels.php',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->trustProxies(at: '*');
-        
+        // Cloud: trust the VPS proxy so https is detected. Vessel: trust
+        // none (config/navisuite.php, trusted_proxies).
+        $middleware->replace(\Illuminate\Http\Middleware\TrustProxies::class, \App\Http\Middleware\TrustProxies::class);
+
         $middleware->encryptCookies(except: []);
 
         $middleware->validateCsrfTokens(except: []);
