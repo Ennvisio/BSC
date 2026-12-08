@@ -97,10 +97,20 @@ async function main() {
       await waitFor('offline page', (e) => e.event === 'local-page' && e.page === 'offline.html');
     });
     await step('server returns: the failed page is loaded again', async () => {
+      // On Windows a load started while the server was down keeps connecting
+      // for about two seconds, so it can still succeed once the server is
+      // back: the page is then loaded before the client resumes, and keeping
+      // it is right. Either way the page must load after the server returns.
+      let loadedBeforeResume = false;
+      const loaded = waitFor('app page', (e) => {
+        if (e.event !== 'app-loaded') return false;
+        loadedBeforeResume = true;
+        return true;
+      });
       await vessel.startHttps();
       const ev = await waitFor('app reloaded', (e) => e.event === 'app-resumed');
-      if (!ev.reloaded) throw new Error('The failed page was not reloaded.');
-      await waitFor('app page', (e) => e.event === 'app-loaded');
+      if (!ev.reloaded && !loadedBeforeResume) throw new Error('The failed page was not reloaded.');
+      await loaded;
     });
     await step('server updated to need a newer client: the mismatch page says so, and it recovers', async () => {
       vessel.state.clients = { api: 1, min_version: '99.0.0' };
