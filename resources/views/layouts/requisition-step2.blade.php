@@ -207,7 +207,7 @@
 											<tr>
 												<th>SL NO</th>
 												{{-- Identity columns follow the category's own BSC form (App\RequisitionPrintForm) -
-													 Spares shows drawing/part/article numbers and manufacturer, Stores an
+													 Spares shows drawing/part numbers and manufacturer, Stores an
 													 IMPA code, and so on. class="identity-col" is how the JS finds and
 													 replaces these when the category is switched. --}}
 												@foreach($headCols as $col)

@@ -4,7 +4,7 @@ namespace App;
 
 /**
  * The printed BSC requisition form, which is a DIFFERENT form per category:
- * Spares asks for drawing/part/item numbers (plus a machinery block above the
+ * Spares asks for drawing and part numbers (plus a machinery block above the
  * table), Stores for an IMPA code, Lub Oil for the equipment and brand,
  * Chemicals for the Unitor code and what the chemical is for. Everything from Unit
  * rightwards is the same on all of them.
@@ -28,10 +28,9 @@ class RequisitionPrintForm
             // Manufacturer rides along in this same cell (name + manufacturer)
             // rather than its own column - see valueFor()'s
             // 'name_with_manufacturer' case.
-            ['label' => 'Item Name', 'get' => 'name_with_manufacturer', 'align' => 'left', 'width' => '21%'],
-            ['label' => 'Article No', 'get' => 'article_number', 'width' => '8%', 'code' => true],
-            ['label' => 'Part No', 'get' => 'part_number', 'width' => '8%', 'code' => true],
-            ['label' => 'Item Number', 'get' => 'drawing_number', 'width' => '8%', 'code' => true],
+            ['label' => 'Item Name', 'get' => 'name_with_manufacturer', 'align' => 'left', 'width' => '23%'],
+            ['label' => 'Drawing No', 'get' => 'drawing_number', 'width' => '9%', 'code' => true],
+            ['label' => 'Part No', 'get' => 'part_number', 'width' => '9%', 'code' => true],
         ],
         'STR' => [
             ['label' => 'Item Name with full Specifications', 'get' => 'name_with_spec', 'align' => 'left', 'width' => '30%'],

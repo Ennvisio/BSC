@@ -708,7 +708,7 @@
 								// table's alignment out.
 								$showInvoiceCols = $showPrices && ($atInvoiceStage || $hasPricing);
 								// The item columns follow the category's own BSC form
-								// (App\RequisitionPrintForm): Spares shows drawing/part/item
+								// (App\RequisitionPrintForm): Spares shows drawing/part
 								// numbers, Stores the IMPA code, and so on.
 								$formSymbol = $order->category->symbol ?? null;
 								$headCols = \App\RequisitionPrintForm::headColumns($formSymbol);

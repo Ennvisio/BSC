@@ -391,7 +391,7 @@ class RequisitionController extends Controller
             ->snapshotFor($order->vessel_id, $order->orderItems->pluck('item_id')->all());
 
         // The item columns follow the category's own BSC form (see
-        // App\RequisitionPrintForm) - Spares shows manufacturer/part/item
+        // App\RequisitionPrintForm) - Spares shows drawing/part
         // numbers, Stores the IMPA code, and so on - same as the order detail
         // page and the printed form, rather than one fixed generic column.
         $headCols = \App\RequisitionPrintForm::headColumns($order->category->symbol ?? null);
