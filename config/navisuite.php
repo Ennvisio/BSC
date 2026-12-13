@@ -71,6 +71,7 @@ return [
         'blocked_write_paths' => [
             // Users and roles: maintained by the office (audit class A').
             'user/store', 'user/update', 'user/delete',
+            'home/roles', 'home/roles/*',
             // Vessel particulars: maintained by the office (audit class A').
             'vessel/store/*', 'vessel/delete', 'vessel/toggle-status',
             // Requisition categories and PMS master data: office reference data (class A).

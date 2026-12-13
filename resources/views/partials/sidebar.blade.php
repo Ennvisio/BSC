@@ -167,6 +167,7 @@
   @endif
 
   @if(!empty(auth()->user()->role->role) && auth()->user()->role->role=='super-admin')
+  <a href="{{ route('role-definitions.index') }}" class="srd-nav-item {{ Route::is('role-definitions.*') ? 'active' : '' }}"><i class="fas fa-users"></i>Roles</a>
   <a href="{{url('/home/budget-group')}}" class="srd-nav-item {{Route::current()->uri() == 'home/budget-group' ? 'active' : ''}}"><i class="fas fa-money-bill-alt"></i>Budget Groups<span class="srd-nav-count">{{ \App\Support\NavCounts::get('budget_groups') }}</span></a>
   @endif
 

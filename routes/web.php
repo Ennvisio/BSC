@@ -166,6 +166,16 @@ Route::post('/attachments/upload', 'AttachmentController@uploadToLibrary')->name
   // Verification by the vessel. See App\ServiceProcurementStage.
   Route::post('/service-procurement/{serviceRequisition}/complete', 'ServiceProcurementController@completeStep')->name('service-procurement.complete');
 
+  // Roles and what each may open (docs/role-permissions-proposal.md).
+  Route::middleware('role:super-admin')->name('role-definitions.')->group(function () {
+    Route::get('/home/roles', 'RoleDefinitionController@index')->name('index');
+    Route::post('/home/roles', 'RoleDefinitionController@store')->name('store');
+    Route::get('/home/roles/{role}', 'RoleDefinitionController@edit')->name('edit');
+    Route::post('/home/roles/{role}/update', 'RoleDefinitionController@update')->name('update');
+    Route::post('/home/roles/{role}/reset', 'RoleDefinitionController@reset')->name('reset');
+    Route::post('/home/roles/{role}/toggle', 'RoleDefinitionController@toggle')->name('toggle');
+  });
+
   Route::get('/home/trash', 'HomeController@allTrash')->middleware('role:super-admin,gm-srd');
 
   Route::get('/catalog/import', 'ItemImportController@create')->name('catalog.import.form');

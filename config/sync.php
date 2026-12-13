@@ -158,6 +158,8 @@ return [
         'jobs' => 'Local queue of the server it runs on.',
         'job_batches' => 'Local queue of the server it runs on.',
         'failed_jobs' => 'Local queue of the server it runs on.',
+        'role_definitions' => 'Not yet: sent to vessels in step 3 of docs/role-permissions-proposal.md, once the pages read it.',
+        'role_definition_changes' => 'Office history of role changes. Roles are only edited in the office.',
     ],
 
     /*
