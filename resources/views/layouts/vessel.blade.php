@@ -2,13 +2,16 @@
 @section('main-content')
 <div class="col-lg-6 col-xl-12">
   <div class="card">
+    @php($myRole = auth()->user()->role->role ?? null)
     <div class="card-header pv-card-hader">
       <strong class="pptitle">Vessel Lists</strong>
 
       <div class="right-buttons">  
 
+        @if(in_array($myRole, ['super-admin', 'gm-srd'], true))
         <a  class="btn btn-primary" href="{{url('/vessel/add')}}"> <i class="fas fa-plus-square"></i> Add New Vessel 
         </a>
+        @endif
 
         <button class="btn btn-info btn-bvprint" onClick="print_this();"><i class="fa fa-print"></i>  Print</button>
       </div>
@@ -66,13 +69,16 @@
             <td class="action">
 
               <a title="view this vessel" class="btn btn-info view-vessel" data-toggle="tooltip" data-placement="top" href="{{url('/vessel-view/'.$vessel->id)}}" data-toggle="tooltip" data-placement="top"> <i class="fas fa-eye"></i></a>
+              @if(in_array($myRole, ['super-admin', 'gm-srd'], true))
               <a  title="edit this vessel" class="btn btn-info edit-vessel" data-toggle="tooltip" data-placement="top" href="{{url('/vessel-edit/'.$vessel->id)}}"> <i class="fas fa-edit"></i> </a>
+              @endif
 
           <!--     @if(empty($vessel->vesselFrameworkAndDetail) && empty($vessel->vesselDimension) && empty($vessel->vesselEngine) && empty($vessel->vesselBoiler) && empty($vessel->vesselDetail))
 
             @endif -->
               <!--
                 <a title="add detail of this vessel" class="btn btn-primary add-vessel-detail" data-toggle="tooltip" data-placement="top" href="{{url('/vessel-detail-add/'.$vessel->id)}}" > <i class="fas fa-plus"></i> </a>  -->
+                @if($myRole === 'super-admin')
                 @if($vessel->status)
                 <button title="deactivate this vessel - it will stop appearing in reports and vessel selection" class="btn btn-danger toggle-vessel-status" data-id="{{$vessel->id}}" data-active="0" data-toggle="tooltip" data-placement="top">
                   <i class="fas fa-ban"></i>
@@ -81,6 +87,7 @@
                 <button title="activate this vessel - it will appear again in reports and vessel selection" class="btn btn-success toggle-vessel-status" data-id="{{$vessel->id}}" data-active="1" data-toggle="tooltip" data-placement="top">
                   <i class="fas fa-check"></i>
                 </button>
+                @endif
                 @endif
               </td>
             </tr>

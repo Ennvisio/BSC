@@ -25,8 +25,11 @@ Route::get('/home/certificate-category', 'HomeController@getCertificateCategorie
 Route::post('/certificate-category/store', 'HomeController@storeCertificateCategory')->name('store.certificate-category');
 Route::post('/certificate-category/update', 'HomeController@updateCertificateCategory')->name('update.certificate-category');
 Route::post('/certificate-category/delete', 'HomeController@deleteCertificateCategory')->name('delete.certificate-category');
-Route::get('/vessel/add', 'HomeController@addVesselForm')->name('get.vesselAdd.form');
-Route::post('/vessel/store/gen-info', 'HomeController@storeVesselGenInfo')->name('store.vessel.genInfo');
+// Vessel records and the trash (owner, 2026-12-13): super-admin and GM (SRD) add
+// and edit vessels and use the trash; only super-admin deactivates or deletes
+// a vessel. Enforced here because the menu alone does not stop a direct request.
+Route::get('/vessel/add', 'HomeController@addVesselForm')->name('get.vesselAdd.form')->middleware('role:super-admin,gm-srd');
+Route::post('/vessel/store/gen-info', 'HomeController@storeVesselGenInfo')->name('store.vessel.genInfo')->middleware('role:super-admin,gm-srd');
 Route::get('/home/item', 'HomeController@getItem')->name('get.all.item');
 Route::get('/home/category', 'HomeController@getCategory')->name('get.all.category');
 Route::post('/category/store', 'HomeController@storeCategory')->name('store.one.category');
@@ -37,8 +40,8 @@ Route::get('/home/budget-group', 'HomeController@getBudgetGroup')->name('get.all
 Route::post('/budget-group/store', 'HomeController@storeBudgetGroup')->name('store.one.budget-group');
 Route::post('/budget-group/update', 'HomeController@updateBudgetGroup')->name('update.one.budget-group');
 Route::post('/budget-group/delete', 'HomeController@deleteBudgetGroup')->name('delete.one.budget-group');
-Route::get('/vessel-detail-add/{id}', 'HomeController@addVesselDetail')->name('add.vessel.detail');
-Route::get('/vessel-edit/{id}', 'HomeController@editVessel')->name('edit.vessel');
+Route::get('/vessel-detail-add/{id}', 'HomeController@addVesselDetail')->name('add.vessel.detail')->middleware('role:super-admin,gm-srd');
+Route::get('/vessel-edit/{id}', 'HomeController@editVessel')->name('edit.vessel')->middleware('role:super-admin,gm-srd');
 
 Route::post('/item/store', 'HomeController@storeItem')->name('store.item');
 Route::get('/item/{id}', 'HomeController@getOneItem')->name('get.one.item');
@@ -47,14 +50,14 @@ Route::post('/item/delete', 'HomeController@deleteOneItem')->name('delete.one.it
 Route::get('/get-items/{cat_id}', 'HomeController@getItemsByCat')->name('items.by.category');
 
 //Done By Abd
-Route::post('/vessel/store/particular-detail','HomeController@storeVessParticularDetail');
-Route::post('/vessel/store/frame-work','HomeController@storeVessFramDescription');
-Route::post('/vessel/store/dimension','HomeController@storeDimension');
-Route::post('/vessel/store/engine','HomeController@storeEngine');
-Route::post('/vessel/store/boiler','HomeController@storeBoiler');
-Route::post('/vessel/store/geninfo','HomeController@storeGeninfo');
-Route::post('/vessel/delete','HomeController@deleteVessel')->name('delete.vessel');
-Route::post('/vessel/toggle-status', 'HomeController@toggleVesselStatus')->name('vessel.toggleStatus');
+Route::post('/vessel/store/particular-detail','HomeController@storeVessParticularDetail')->middleware('role:super-admin,gm-srd');
+Route::post('/vessel/store/frame-work','HomeController@storeVessFramDescription')->middleware('role:super-admin,gm-srd');
+Route::post('/vessel/store/dimension','HomeController@storeDimension')->middleware('role:super-admin,gm-srd');
+Route::post('/vessel/store/engine','HomeController@storeEngine')->middleware('role:super-admin,gm-srd');
+Route::post('/vessel/store/boiler','HomeController@storeBoiler')->middleware('role:super-admin,gm-srd');
+Route::post('/vessel/store/geninfo','HomeController@storeGeninfo')->middleware('role:super-admin,gm-srd');
+Route::post('/vessel/delete','HomeController@deleteVessel')->name('delete.vessel')->middleware('role:super-admin');
+Route::post('/vessel/toggle-status', 'HomeController@toggleVesselStatus')->name('vessel.toggleStatus')->middleware('role:super-admin');
 
 Route::get('/vessel-view/{vessel_id}', 'HomeController@viewVesselDetail')->name('view.vessel.detail');
 
@@ -163,7 +166,7 @@ Route::post('/attachments/upload', 'AttachmentController@uploadToLibrary')->name
   // Verification by the vessel. See App\ServiceProcurementStage.
   Route::post('/service-procurement/{serviceRequisition}/complete', 'ServiceProcurementController@completeStep')->name('service-procurement.complete');
 
-  Route::get('/home/trash', 'HomeController@allTrash');
+  Route::get('/home/trash', 'HomeController@allTrash')->middleware('role:super-admin,gm-srd');
 
   Route::get('/catalog/import', 'ItemImportController@create')->name('catalog.import.form');
   Route::post('/catalog/import', 'ItemImportController@store')->name('catalog.import.store');
@@ -317,9 +320,9 @@ Route::post('/attachments/upload', 'AttachmentController@uploadToLibrary')->name
   // redirects them, separate from the vessel-wide lifecycle pages above.
   Route::get('/my/approvals','RoleController@myApprovals')->name('my.approvals');
   
-  Route::post('/restore','HomeController@restore');
+  Route::post('/restore','HomeController@restore')->middleware('role:super-admin,gm-srd');
   
-  Route::post('/permanent-delete','HomeController@permanentDelete');
+  Route::post('/permanent-delete','HomeController@permanentDelete')->middleware('role:super-admin,gm-srd');
   Route::post('/search/survey','HomeController@searchSurvey');
   Route::post('/search/certificate','HomeController@searchCertificate');
 

@@ -161,7 +161,9 @@
 									</td>
 									<td class="action">
 										<button class="btn btn-info restore" data-id="{{$vessel->id}}" data-type="vessel"><i class="fas fa-undo"></i></button>
+										@if((auth()->user()->role->role ?? null) === 'super-admin')
 										<button class="btn btn-danger permanent_delete" data-id="{{$vessel->id}}"  data-type="vessel"><i class="fas fa-trash"></i></button>
+										@endif
 									</td>
 								</tr>
 								@endforeach

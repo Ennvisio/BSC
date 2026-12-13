@@ -46,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'member' => \App\Http\Middleware\MemberMiddleWare::class,
             'app.mode' => \App\Http\Middleware\EnforceAppMode::class,
+            'role' => \App\Http\Middleware\RequireRole::class,
         ]);
 
         // Cloud or vessel deployment rules (config/navisuite.php). Runs after

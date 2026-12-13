@@ -1538,6 +1538,11 @@ public function permanentDelete(Request $r){
   $type = (string) $r->type;
   $id = (int) $r->id;
 
+  // GM (SRD) uses the trash, but only a Superadmin deletes a vessel.
+  if ($type === 'vessel' && ! $this->isSuperAdmin()) {
+    return response()->json(['deleted' => false, 'message' => 'Only a Superadmin can delete a vessel.'], 403);
+  }
+
   $refusal = app(\App\Support\TrashGuard::class)->refusal($type, $id);
   if ($refusal !== null) {
     return response()->json(['deleted' => false, 'message' => $refusal], 422);
