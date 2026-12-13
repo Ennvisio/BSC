@@ -120,6 +120,27 @@ class VesselImportRoundTripTest extends BusinessSyncTestCase
         $this->assertSame(['failed' => 0, 'conflicts' => 0], $this->trouble('cloud'));
     }
 
+    public function test_the_roles_made_in_the_office_come_with_the_package(): void
+    {
+        $this->onCloud(function () {
+            \App\RoleDefinition::create(['code' => 'custom-third-officer', 'name' => 'Third Officer', 'department' => 'ship', 'is_builtin' => false, 'is_active' => true, 'permissions' => ['certificates.view']]);
+            $id = DB::table('users')->insertGetId(['name' => '3O', 'email' => '3o@mvtest.test', 'password' => Hash::make('secret'), 'status' => true, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('roles')->insert(['user_id' => $id, 'vessel_id' => 7, 'role' => 'custom-third-officer', 'user_type' => 'ship', 'created_by' => 'seed', 'status' => true, 'created_at' => now(), 'updated_at' => now()]);
+        });
+        $path = $this->export();
+        $this->freshShip();
+        $this->onShip(fn () => SyncContext::withoutCapture(fn () => \App\RoleDefinition::installBuiltIns()));
+
+        $result = $this->import($path);
+
+        $this->assertSame(18, $result['tables']['role_definitions']);
+        $this->assertSame($this->onCloud(fn () => DB::table('roles')->where('vessel_id', 7)->count()), $result['crew'], 'crew with a new role are counted');
+        $roles = fn () => DB::table('role_definitions')->orderBy('code')->pluck('permissions', 'code')->all();
+        $this->assertSame($this->onCloud($roles), $this->onShip($roles));
+        $this->assertCycleOk();
+        $this->assertSame(['failed' => 0, 'conflicts' => 0], $this->trouble('ship'));
+    }
+
     public function test_changes_delivered_again_after_loading_find_nothing_to_change(): void
     {
         $path = $this->export();

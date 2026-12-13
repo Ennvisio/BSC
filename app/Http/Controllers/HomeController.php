@@ -1595,10 +1595,12 @@ private function departmentForNewRole(Request $request, ?Role $current = null): 
     if (! \App\Vessel::whereKey((int) $request->Vessel_Name)->exists()) {
       $refuse('Vessel_Name', 'Please choose a vessel for a ship role.');
     }
-    // The role itself is not sent to ships yet (dynamic roles, step 3), so on
+    // A ship's server on an older release would not have the role, and on
     // board this user would be able to open nothing.
-    if (app(\App\Support\AppMode::class)->vesselIsOfflineEnabled((int) $request->Vessel_Name)) {
-      $refuse('User_Role', 'This vessel uses its own onboard NaviSuite server, which cannot receive new roles yet. Please choose a built-in ship role.');
+    $sameAsNow = $unchanged && (int) $current->vessel_id === (int) $request->Vessel_Name;
+    if (! $sameAsNow && app(\App\Support\AppMode::class)->vesselIsOfflineEnabled((int) $request->Vessel_Name)
+      && ! app(\App\Sync\RoleDelivery::class)->reaches((int) $request->Vessel_Name)) {
+      $refuse('User_Role', 'This vessel uses its own onboard NaviSuite server, which has not yet connected with the update that supports new roles. Please choose a built-in ship role, or update and sync the ship first.');
     }
   }
 

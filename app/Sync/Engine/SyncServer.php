@@ -5,6 +5,7 @@ namespace App\Sync\Engine;
 use App\Sync\Models\SyncBatch;
 use App\Sync\Models\SyncConflict;
 use App\Sync\Models\SyncNode;
+use App\Sync\RoleDelivery;
 use App\Sync\SyncCursors;
 use App\Sync\SyncLogger;
 use App\Sync\SyncNodes;
@@ -39,6 +40,7 @@ class SyncServer
         private RowScope $scope,
         private SyncLogger $logger,
         private RowBases $bases,
+        private RoleDelivery $roles,
     ) {
     }
 
@@ -50,10 +52,15 @@ class SyncServer
 
     public function handshake(SyncNode $node, array $body): array
     {
+        $previousSchema = $node->schema_version;
         $node->forceFill([
             'app_version' => is_string($body['app_release'] ?? null) ? mb_substr($body['app_release'], 0, 32) : $node->app_version,
             'schema_version' => is_string($body['schema'] ?? null) ? mb_substr($body['schema'], 0, 64) : $node->schema_version,
-        ])->save();
+        ]);
+        DB::transaction(function () use ($node, $previousSchema) {
+            $node->save();
+            $this->roles->connected($node, $previousSchema);
+        });
 
         $cloudSchema = DB::table('migrations')->max('migration');
 

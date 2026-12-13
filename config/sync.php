@@ -64,6 +64,8 @@ return [
         'ranks' => ['class' => 'A', 'vessel' => null],
         'surveys' => ['class' => 'A', 'vessel' => null],
         'certificates' => ['class' => 'A', 'vessel' => null],
+        // What each role may open (docs/role-permissions-proposal.md).
+        'role_definitions' => ['class' => 'A', 'vessel' => null],
         'pms_locations' => ['class' => 'A', 'vessel' => null],
         'pms_component_categories' => ['class' => 'A', 'vessel' => null],
         'pms_job_types' => ['class' => 'A', 'vessel' => null],
@@ -158,7 +160,6 @@ return [
         'jobs' => 'Local queue of the server it runs on.',
         'job_batches' => 'Local queue of the server it runs on.',
         'failed_jobs' => 'Local queue of the server it runs on.',
-        'role_definitions' => 'Not yet: sent to vessels in step 3 of docs/role-permissions-proposal.md, once the pages read it.',
         'role_definition_changes' => 'Office history of role changes. Roles are only edited in the office.',
     ],
 
@@ -253,6 +254,10 @@ return [
         // ---- Master data -------------------------------------------------
 
         'vessels' => ['direction' => 'down'],
+        // Roles are made and changed in the office only. Every server adds
+        // the built-in ones itself, so a role is matched by its code.
+        'role_definitions' => ['direction' => 'down', 'natural_key' => ['code'], 'on_duplicate' => 'merge',
+            'hooks' => [App\Sync\Engine\Hooks\RoleNameHook::class]],
         // 'departures': a role moved to another vessel is also sent to the
         // vessel it left, so that vessel stops letting the person sign in.
         'roles' => ['direction' => 'down', 'departures' => true, 'references' => ['user_id' => 'users', 'vessel_id' => 'vessels']],
@@ -530,7 +535,7 @@ return [
     |   SYNC_TABLES=currencies,ranks,categories,@master,@inventory,@pms,@requisitions
     */
     'modules' => [
-        'master' => ['vessels', 'users', 'roles', 'manufacturers', 'budget_groups', 'item_groups', 'items',
+        'master' => ['vessels', 'role_definitions', 'users', 'roles', 'manufacturers', 'budget_groups', 'item_groups', 'items',
             'certificate_categories', 'certificates', 'surveys', 'pms_locations', 'pms_component_categories', 'pms_job_types', 'pms_conditions'],
         'inventory' => ['vessel_items', 'stock_imports', 'stock_consumptions', 'stock_movements'],
         'pms' => ['pms_components', 'pms_counter_readings', 'pms_job_definitions', 'pms_job_intervals', 'pms_job_checklist_items',

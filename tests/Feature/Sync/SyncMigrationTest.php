@@ -119,9 +119,12 @@ class SyncMigrationTest extends TestCase
         $withUuidKey = array_diff($registry->tableNames(), $withSyncUuid);
 
         // Tables registered later get their columns from their own migration.
-        $later = (new ReflectionClass($this->syncMigration('2026_11_26_130100_add_sync_columns_to_vessel_certificate_copies_table.php')))->getConstants();
+        $later = array_merge(...array_map(fn ($file) => (new ReflectionClass($this->syncMigration($file)))->getConstants()['WITH_SYNC_UUID'], [
+            '2026_11_26_130100_add_sync_columns_to_vessel_certificate_copies_table.php',
+            '2026_12_13_110000_add_sync_columns_to_role_definitions_table.php',
+        ]));
 
-        $this->assertEqualsCanonicalizing($withSyncUuid, array_merge($constants['WITH_SYNC_UUID'], $later['WITH_SYNC_UUID']));
+        $this->assertEqualsCanonicalizing($withSyncUuid, array_merge($constants['WITH_SYNC_UUID'], $later));
         $this->assertEqualsCanonicalizing($withUuidKey, $constants['UUID_PRIMARY_KEY']);
         $this->assertSame([], $registry->definitionErrors());
     }

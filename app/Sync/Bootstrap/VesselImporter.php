@@ -142,7 +142,8 @@ class VesselImporter
             if (! DB::table('vessels')->where('id', $vesselId)->exists()) {
                 throw new RuntimeException("The vessel's own record (id {$vesselId}) is missing after loading.");
             }
-            $crew = DB::table('roles')->where('vessel_id', $vesselId)->whereIn('role', array_keys(array_filter(\App\Role::TYPE_BY_ROLE, fn ($t) => $t === 'ship')))->count();
+            $crew = DB::table('roles')->where('vessel_id', $vesselId)->where(fn ($q) => $q->where('user_type', 'ship')
+                ->orWhereIn('role', array_keys(array_filter(\App\Role::TYPE_BY_ROLE, fn ($t) => $t === 'ship'))))->count();
         } catch (Throwable $e) {
             $this->foreignKeys(true);
             $zip->close();

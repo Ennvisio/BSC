@@ -20,6 +20,7 @@ trait BuildsSyncSchema
         '2026_11_23_100000_create_sync_engine_tables.php',
         '2026_11_26_100000_create_sync_deletions_table.php',
         '2026_11_26_130100_add_sync_columns_to_vessel_certificate_copies_table.php',
+        '2026_12_13_110000_add_sync_columns_to_role_definitions_table.php',
     ];
 
     protected function runSyncMigrations(): void

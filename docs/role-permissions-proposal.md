@@ -1,8 +1,10 @@
 # Dynamic roles and permissions: list for review
 
-Written 2026-12-13 for the project owner. Steps 1 (tables and Roles page) and 2
-(menus, pages and the user form) were built on 2026-12-13, so **what is saved on
-the Roles page now takes effect**. Step 3 (sending roles to ships) is not built.
+Written 2026-12-13 for the project owner. Steps 1 (tables and Roles page), 2
+(menus, pages and the user form) and 3 (sending roles to ships) were built on
+2026-12-13, so **what is saved on the Roles page takes effect in the office at
+once, and on a ship at its next sync**. Step 3 has been tested between two test
+servers, not yet on a real vessel server.
 The security gap in section 5 was fixed on 2026-12-13.
 The "today" columns were read from the code on `feature/offline-sync`.
 
@@ -165,16 +167,15 @@ Step 2 also closed these, so that the server matches the list in section 3:
 
 ## 6. Offline vessels
 
-Until step 3 is built, a vessel with its own server keeps the default access of
-the built-in roles, whatever is changed in the office. The user form refuses to
-give its crew a new role.
-
-
 - Roles and permissions are changed in the office only, and sent down to ships.
 - A change reaches a ship at its next sync. Until then the ship uses the old
   permissions.
 - A ship must receive a new role before any user who has that role.
 - Ship servers need the updated software before new roles are used on them.
+  Until a ship has connected once with it, the user form refuses to give its
+  crew a new role. Built-in roles can always be given.
+- A ship gets every role the first time it connects after the update, and a new
+  ship gets them in its vessel package.
 
 ## 7. Build order
 
@@ -182,7 +183,7 @@ give its crew a new role.
 |---|---|---|
 | 1 (built) | New tables, built-in roles loaded with today's access, Roles page | 3 to 5 days |
 | 2 (built) | Menu, buttons and server checks on every page; new roles in the user form | 5 to 8 days |
-| 3 | Sync to ships | 4 to 6 days, less the buttons and role comparison done in step 2 |
+| 3 (built) | Sync to ships | 4 to 6 days, less the buttons and role comparison done in step 2 |
 | Later | "Acts as" for approvals | 3 to 5 days |
 
 All storage is in new tables. No existing migration is changed.
@@ -210,3 +211,21 @@ How step 2 works:
   role.
 - Two things stay tied to built-in roles: the approval workflow, and the Master
   editing a stock figure directly in Browse Catalog.
+
+How step 3 works:
+
+- `role_definitions` is a "down" table in `config/sync.php`, part of `@master`:
+  the office sends it and ships only receive it. The change history stays in
+  the office.
+- Every server adds the built-in roles itself. Migration
+  `2026_12_13_110000_add_sync_columns_to_role_definitions_table.php` gives each
+  one the same id everywhere, so they are matched and not added twice.
+- `app/Sync/RoleDelivery.php` decides whether a ship's server can take new
+  roles, from the release it reported when it last connected.
+
+To put it into use, on the cloud first and then on each ship:
+
+1. `php artisan migrate`
+2. `php artisan sync:triggers install` (the Windows update script does both)
+3. `SYNC_TABLES` must include `@master` on the cloud, as it does in the vessel
+   template. If `@master` is already on, nothing needs changing.

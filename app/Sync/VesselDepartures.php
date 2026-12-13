@@ -31,6 +31,16 @@ class VesselDepartures
             return; // not a change made here, or no sync on this server
         }
 
+        $this->queueFor($leftVessel, $rows);
+    }
+
+    /**
+     * Queues rows as they are now for one vessel.
+     *
+     * @param array<string, list<int|string>> $rows table => ids
+     */
+    public function queueFor(int $vesselId, array $rows): void
+    {
         foreach ($rows as $table => $ids) {
             if (! $this->registry->isSynced($table)) {
                 continue;
@@ -43,7 +53,7 @@ class VesselDepartures
                 DB::table('sync_outbox')->insert([
                     'event_id' => (string) Str::uuid(), 'table_name' => $table, 'row_id' => $row->id,
                     'row_uuid' => strtolower((string) $row->{$uuidColumn}), 'operation' => 'update',
-                    'row_version' => $row->sync_version, 'vessel_id' => $leftVessel, 'origin_node' => null,
+                    'row_version' => $row->sync_version, 'vessel_id' => $vesselId, 'origin_node' => null,
                     'created_at' => now()->format('Y-m-d H:i:s.u'),
                 ]);
             }
