@@ -90,6 +90,8 @@ class RoleRaisesRequisitionsTest extends TestCase
         $this->get('/pending/requisition')->assertOk()->assertSee('Add Requisition');
 
         $order = $this->submitAs($raiser);
+        $this->get('/pending/requisition')->assertOk()->assertSee('Requisition '.$order->req_no.' submitted successfully!');
+        $this->get('/pending/requisition')->assertDontSee('submitted successfully!');
         $this->assertSame([$status, 'custom-bosun'], [$order->status, $order->created_by_role]);
         $this->assertSame($raiser->id, (int) $order->orderApproval->$signed);
         $this->assertNull($order->orderApproval->$unsigned);

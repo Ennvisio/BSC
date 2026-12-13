@@ -17,6 +17,9 @@
 		padding: 0;
 	}
 </style>
+@if(session('message'))
+<div class="alert alert-info">{{ session('message') }}</div>
+@endif
 {{-- Only present when HomeController@index built the dashboard for
 	 chief-officer/second-engineer - Pending/Approved/Received Requisition
 	 reuse this same view for every ship role without passing $stats, so
