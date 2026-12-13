@@ -37,7 +37,7 @@
 						 the half-filled line list away on a redirect. --}}
 
 					<form id="service-requisition-form" method="POST" action="{{ route('service-requisition.store') }}"
-						data-reviewer="{{ auth()->user()->role->role === 'second-engineer' ? 'Chief Engineer' : 'Master' }}">
+						data-reviewer="{{ $reviewer }}">
 						@csrf
 
 						<div class="form-group row">

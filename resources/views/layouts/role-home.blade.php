@@ -8,7 +8,9 @@
 	$role = auth()->user()->role;
 	$isShip = $role->user_type === 'ship';
 	$pages = array_filter([
+		['requisitions.raise', route('requisition.step1'), 'fa-plus', 'is-green', 'Add Requisition'],
 		['requisitions.view', url($isShip ? '/pending/requisition' : '/home/order'), 'fa-list-alt', 'is-blue', 'Item Requisitions'],
+		['service_requisitions.raise', route('service-requisition.create'), 'fa-plus', 'is-green', 'Add Service Requisition'],
 		['service_requisitions.view', route('service-requisition.index'), 'fa-wrench', 'is-green', 'Service Requisitions'],
 		['certificates.view', url('/home/certificate'), 'fa-certificate', 'is-indigo', 'Certificates'],
 		['surveys.view', url('/home/survey'), 'fa-clipboard', 'is-blue', 'Surveys'],

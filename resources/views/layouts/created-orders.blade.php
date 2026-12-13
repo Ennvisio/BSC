@@ -30,7 +30,7 @@ position: absolute;
 		
 
 			<div class="right-buttons">	
-				@if(auth()->user()->role->role=='second-engineer' || auth()->user()->role->role=='chief-officer')	
+				@if(app(\App\Support\RequisitionRaiser::class)->sideOfUser(auth()->user(), 'requisitions') !== null)	
 				
 				<a href="{{url('/create/order')}}" class="btn btn-success">
 					<i class="fas fa-plus-square"></i> Add New Requisition

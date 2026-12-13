@@ -881,7 +881,9 @@ public function getItemsByCat($cat_id){
 }
 public function storeOrder(Request $request)
 {
-  // return $request->all();
+  // Superseded by the wizard, and it leaves the sign-off to a built-in role's
+  // own approve step, which a role made on the Roles page does not have.
+  abort_if(app(Access::class)->isCustom(auth()->user()), 403, 'Please use Add Requisition.');
   $counter=0;
   $cat=Category::findOrFail($request->Category_Name);
   $counter=Order::submittedCount((int) auth()->user()->role->vessel->id, Carbon::now()->year);

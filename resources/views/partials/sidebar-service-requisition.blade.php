@@ -1,7 +1,7 @@
 {{--
 	The "Service Requisition" dropdown, sibling of the Item Requisition one.
 	Takes $mode:
-	  'ship'  - Add Service Requisition (for the two officers who raise them),
+	  'ship'  - Add Service Requisition (for those who raise them),
 	            then Pending / Approved / Rejected
 	  'shore' - SRD-level officers: Pending / My Approvals / Approved / Rejected
 	Pending = not yet received on board; Approved = the vessel has confirmed the
@@ -17,7 +17,7 @@
 		<i class="fas fa-wrench"></i>Service Requisition<i class="fas fa-chevron-down srd-nav-caret"></i>
 	</button>
 	<div class="srd-nav-sub" id="nav-service-requisition-sub">
-		@if($mode === 'ship' && in_array($role, ['chief-officer', 'second-engineer']))
+		@if($mode === 'ship' && app(\App\Support\RequisitionRaiser::class)->sideOfUser(auth()->user(), 'service_requisitions') !== null)
 		<a href="{{ route('service-requisition.create') }}" class="srd-nav-item {{ Route::is('service-requisition.create') ? 'active' : '' }}"><i class="fas fa-plus"></i>Add Service Requisition</a>
 		@endif
 		<a href="{{ route('service-requisition.pending') }}" class="srd-nav-item {{ Route::is('service-requisition.pending') ? 'active' : '' }}"><i class="fas fa-hourglass-half"></i>Pending Requisition</a>

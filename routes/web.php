@@ -97,8 +97,8 @@ Route::group(['middleware' => 'member'],function(){
 	Route::post('/requisition/{order}/form', 'RequisitionController@storeForm')->name('requisition.form.store');
 	Route::get('/requisition/{order}/review', 'RequisitionController@step3')->name('requisition.step3');
 	Route::post('/requisition/{order}/submit', 'RequisitionController@submit')->name('requisition.submit');
-
-	// UI only for now - no store route yet (see ServiceRequisitionController).
+});
+Route::group(['middleware' => 'member:service_requisitions'],function(){
 	Route::get('/service-requisition/create', 'ServiceRequisitionController@create')->name('service-requisition.create');
 	Route::get('/service-requisition/search-equipment', 'ServiceRequisitionController@searchEquipment')->name('service-requisition.search-equipment');
 	Route::get('/service-requisition/certificates', 'ServiceRequisitionController@certificatesByCategory')->name('service-requisition.certificates');
@@ -120,7 +120,7 @@ Route::get('/order/{order}/export/excel', 'OrderPrintController@excel')->name('o
 // requisition needs to be able to open what was attached to it.
 Route::get('/attachments/{attachment}/view', 'AttachmentController@view')->name('attachments.view');
 // Uploading a file into your OWN library. Deliberately outside the 'member'
-// group: that middleware only admits chief-officer and second-engineer, which
+// group: that middleware only admits those who raise requisitions, which
 // was right when the requisition wizard was the only thing uploading, but the
 // SSM officer attaches procurement documents at almost every stage and the
 // Master attaches the acknowledgement receipt. Nothing here is requisition-

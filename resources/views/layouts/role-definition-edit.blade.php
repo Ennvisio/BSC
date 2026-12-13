@@ -3,6 +3,8 @@
 @php
 	$locked = $role->isLocked();
 	$chosen = $errors->any() && old('_form') === 'permissions' ? (array) old('permissions', []) : $role->permissions;
+	$sides = \App\Support\PermissionCatalog::RAISE_SIDES;
+	$side = $errors->any() && old('_form') === 'permissions' ? old('raise_side') : (array_values(array_intersect(array_keys($sides), $role->permissions))[0] ?? null);
 	$actions = ['created' => 'Created', 'updated' => 'Changed', 'reset' => 'Reset to default', 'activated' => 'Switched on', 'deactivated' => 'Switched off'];
 @endphp
 <style>
@@ -11,6 +13,7 @@
 	.role-module legend{ font-size:14px; font-weight:600; width:auto; padding:0 6px; margin:0; }
 	.role-module label{ display:flex; gap:9px; align-items:flex-start; margin:0; padding:5px 0; font-weight:400; cursor:pointer; }
 	.role-module input{ margin-top:4px; flex:none; }
+	#raise-side{ margin:4px 0 0 22px; padding-left:12px; border-left:2px solid var(--srd-border); }
 	.role-module small{ color:var(--srd-muted); }
 </style>
 <div class="col-12">
@@ -42,7 +45,7 @@
 					@foreach($modules as $module => $permissions)
 					<fieldset class="role-module">
 						<legend>{{ $module }}</legend>
-						@foreach($permissions as $key => $permission)
+						@foreach(array_diff_key($permissions, $sides) as $key => $permission)
 						@php $keep = in_array($key, $kept, true); @endphp
 						<label>
 							<input type="checkbox" name="permissions[]" value="{{ $key }}" data-requires="{{ $permission['requires'] }}" @checked($locked || $keep || in_array($key, $chosen, true)) @disabled($locked || $keep)>
@@ -51,11 +54,22 @@
 							</span>
 						</label>
 						@endforeach
+						@if(isset($permissions['raise.deck']))
+						<div id="raise-side" role="radiogroup" aria-label="Which side it raises requisitions for">
+							@foreach(array_keys($sides) as $key)
+							<label>
+								<input type="radio" name="raise_side" value="{{ $key }}" @checked($side === $key)>
+								<span>{{ $permissions[$key]['label'] }}</span>
+							</label>
+							@endforeach
+							<small>A user with this role also confirms receipt of what the role raised.</small>
+						</div>
+						@endif
 					</fieldset>
 					@endforeach
 				</div>
 
-				<p class="text-muted mt-3">Raising and approving requisitions, creating users and managing roles are fixed and cannot be ticked here.</p>
+				<p class="text-muted mt-3">Approving requisitions, creating users and managing roles are fixed and cannot be ticked here. @if($role->is_builtin) So is raising requisitions: Chief Officer and Second Engineer always can. @endif</p>
 				@unless($locked)
 				<button type="submit" class="btn btn-primary"><i class="fas fa-check-square"></i> Save Role</button>
 				@endunless
@@ -106,6 +120,12 @@
 	</div>
 </div>
 <script>
+	// The Deck or Engine choice only matters once the role may raise something.
+	function showRaiseSide() {
+		var block = document.getElementById('raise-side');
+		if (block) { block.hidden = !document.querySelector('#role-form input[value="requisitions.raise"]:checked, #role-form input[value="service_requisitions.raise"]:checked'); }
+	}
+	showRaiseSide();
 	// Ticking "edit" ticks the "view" it needs; unticking "view" unticks what
 	// needs it. The server applies the first rule again when saving.
 	document.getElementById('role-form').addEventListener('change', function (event) {
@@ -116,6 +136,7 @@
 			if (box.checked && other.value === box.dataset.requires) { other.checked = true; }
 			if (!box.checked && other.dataset.requires === box.value) { other.checked = false; }
 		});
+		showRaiseSide();
 	});
 </script>
 @endsection

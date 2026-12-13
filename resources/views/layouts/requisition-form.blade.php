@@ -138,7 +138,7 @@
 								</label>
 							</div>
 							<div class="rf-hint mt-2" style="margin-left:0;">
-								Declared by {{ auth()->user()->name }} ({{ ucwords(str_replace('-', ' ', auth()->user()->role->role ?? '')) }}), {{ now()->format('d M Y') }}.
+								Declared by {{ auth()->user()->name }} ({{ app(\App\Support\RequisitionRaiser::class)->label(auth()->user()->role->role ?? null) }}), {{ now()->format('d M Y') }}.
 							</div>
 						</div>
 

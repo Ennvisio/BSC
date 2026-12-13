@@ -67,7 +67,7 @@ class RoleDefinitionController extends Controller
     {
         return view('layouts.role-definition-edit', [
             'role' => $role,
-            'modules' => PermissionCatalog::modulesFor($role->department),
+            'modules' => PermissionCatalog::modulesFor($role->department, ! $role->is_builtin),
             'kept' => PermissionCatalog::lockedFor($role->code),
             'userCount' => $role->userCount(),
             'history' => $role->history()->limit(20)->get(),
@@ -82,10 +82,20 @@ class RoleDefinitionController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60', $this->uniqueName($role)],
             'permissions' => ['array'],
-            'permissions.*' => [Rule::in(PermissionCatalog::keysFor($role->department))],
+            'permissions.*' => [Rule::in(array_diff(PermissionCatalog::keysFor($role->department, ! $role->is_builtin), array_keys(PermissionCatalog::RAISE_SIDES)))],
+            'raise_side' => ['nullable', Rule::in(array_keys(PermissionCatalog::RAISE_SIDES))],
         ], ['permissions.*.in' => 'One of the chosen permissions cannot be given to this role.']);
 
-        $changed = $this->apply($role, 'updated', $data['name'], $data['permissions'] ?? []);
+        $permissions = $data['permissions'] ?? [];
+        if (array_intersect(PermissionCatalog::RAISE, $permissions) !== []) {
+            if (empty($data['raise_side'])) {
+                throw ValidationException::withMessages(['raise_side' => 'Choose Deck or Engine: it decides who approves this role\'s requisitions first.'])
+                    ->redirectTo(route('role-definitions.edit', $role));
+            }
+            $permissions[] = $data['raise_side'];
+        }
+
+        $changed = $this->apply($role, 'updated', $data['name'], $permissions);
 
         return redirect()->route('role-definitions.edit', $role)->with('message', $changed ? 'Role saved.' : 'Nothing was changed.');
     }

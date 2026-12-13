@@ -2,8 +2,8 @@
 	The "Item Requisition" dropdown: every list/queue/entry point for item
 	requisitions grouped under one collapsible heading (service requisitions
 	stay outside it, they're a different module). Takes $mode:
-	  'ship'  - the lifecycle pages ship roles get (plus Add Requisition for the
-	            two officers who raise them, My Approvals for Master/Chief Eng.)
+	  'ship'  - the lifecycle pages ship roles get (plus Add Requisition for
+	            those who raise them, My Approvals for Master/Chief Eng.)
 	  'shore' - the action queues shore roles get (My Approvals for every role
 	            that approves or delegates)
 	Opens on its own when you're on one of its pages (the shared script in
@@ -21,7 +21,7 @@
 	</button>
 	<div class="srd-nav-sub" id="nav-item-requisition-sub">
 		@if($mode === 'ship')
-		@if(in_array($role, ['chief-officer', 'second-engineer']))
+		@if(app(\App\Support\RequisitionRaiser::class)->sideOfUser(auth()->user(), 'requisitions') !== null)
 		<a href="{{ route('requisition.step1') }}" class="srd-nav-item {{ Route::is('requisition.*') ? 'active' : '' }}"><i class="fas fa-plus"></i>Add Requisition</a>
 		@endif
 		@endif

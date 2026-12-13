@@ -4,7 +4,7 @@
 	<div class="card">
 		<div class="card-header pv-card-hader">
 			<strong class="pptitle">{{ $listTitle ?? 'Service Requisitions' }}</strong>
-			@if(in_array(auth()->user()->role->role, ['chief-officer', 'second-engineer']))
+			@if(app(\App\Support\RequisitionRaiser::class)->sideOfUser(auth()->user(), 'service_requisitions') !== null)
 			<div class="right-buttons">
 				<a href="{{ route('service-requisition.create') }}" class="btn btn-primary"><i class="fas fa-plus-square"></i> Add Service Requisition</a>
 			</div>

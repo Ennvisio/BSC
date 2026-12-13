@@ -8,11 +8,14 @@ namespace App\Support;
  * it by default: exactly the access they had before roles became editable.
  *
  * Each entry is [label, side, default roles, required permission]. The side is
- * which roles may be given it: 'office', 'ship' or 'both'. Every delete is
- * 'office' because vessel users never delete records (ADR-006).
+ * which roles may be given it: 'office', 'ship', 'both', or 'new ship' for ship
+ * roles made on the Roles page only. Every delete is 'office' because vessel
+ * users never delete records (ADR-006).
  *
- * Raising, approving and the rest of the requisition workflow are not here:
- * they belong to the built-in roles and cannot be ticked.
+ * Approving and the rest of the requisition workflow are not here: they belong
+ * to the built-in roles and cannot be ticked. Raising can be given to a new
+ * ship role (App\Support\RequisitionRaiser); Chief Officer and Second Engineer
+ * always have it.
  */
 final class PermissionCatalog
 {
@@ -31,6 +34,11 @@ final class PermissionCatalog
     private const OFFICE = [...self::SRD, ...self::SUPERINTENDENTS, ...self::SSM];
 
     private const RECORD_KEEPERS = [...self::OFFICE, 'master', 'chief-engineer'];
+
+    /** For which side a new ship role raises requisitions: exactly one, and only with a raise permission. */
+    public const RAISE_SIDES = ['raise.deck' => 'chief-officer', 'raise.engine' => 'second-engineer'];
+
+    public const RAISE = ['requisitions.raise', 'service_requisitions.raise'];
 
     private const MODULES = [
         'Fleet records' => [
@@ -68,6 +76,10 @@ final class PermissionCatalog
         'Requisitions' => [
             'requisitions.view' => ['View item requisitions', 'both', [...self::OFFICE, ...self::SHIP], null],
             'service_requisitions.view' => ['View service requisitions', 'both', [...self::SRD, ...self::SHIP], null],
+            'requisitions.raise' => ['Raise item requisitions', 'new ship', [], 'requisitions.view'],
+            'service_requisitions.raise' => ['Raise service requisitions', 'new ship', [], 'service_requisitions.view'],
+            'raise.deck' => ['Raises for Deck: the Master approves first', 'new ship', [], null],
+            'raise.engine' => ['Raises for Engine: the Chief Engineer approves first', 'new ship', [], null],
         ],
         'Planned maintenance (PMS)' => [
             'pms.view' => ['View PMS', 'both', [...self::SRD, ...self::SUPERINTENDENTS, ...self::SHIP], null],
@@ -105,15 +117,16 @@ final class PermissionCatalog
 
     /**
      * What a role of this department can be given, grouped for the screen.
+     * $custom: the role was made on the Roles page.
      *
      * @return array<string, array<string, array{label: string, requires: ?string}>>
      */
-    public static function modulesFor(string $department): array
+    public static function modulesFor(string $department, bool $custom = false): array
     {
         $modules = [];
         foreach (self::MODULES as $module => $entries) {
             foreach ($entries as $key => [$label, $side, , $requires]) {
-                if ($side === 'both' || $side === self::sideOf($department)) {
+                if ($side === 'both' || $side === self::sideOf($department) || ($side === 'new ship' && $custom && $department === 'ship')) {
                     $modules[$module][$key] = ['label' => $label, 'requires' => $requires];
                 }
             }
@@ -123,9 +136,9 @@ final class PermissionCatalog
     }
 
     /** @return list<string> */
-    public static function keysFor(string $department): array
+    public static function keysFor(string $department, bool $custom = false): array
     {
-        return array_keys(array_merge(...array_values(self::modulesFor($department))));
+        return array_keys(array_merge(...array_values(self::modulesFor($department, $custom))));
     }
 
     /** @return list<string> what a built-in role starts with, and is reset to */
@@ -155,12 +168,15 @@ final class PermissionCatalog
      */
     public static function normalise(string $code, string $department, array $keys): array
     {
-        $allowed = self::keysFor($department);
+        $allowed = self::keysFor($department, ! isset(\App\Role::TYPE_BY_ROLE[$code]));
         $keys = array_merge(array_intersect($keys, $allowed), self::lockedFor($code));
         foreach ($keys as $key) {
             if ($requires = self::entries()[$key][3]) {
                 $keys[] = $requires;
             }
+        }
+        if (array_intersect(self::RAISE, $keys) === []) {
+            $keys = array_diff($keys, array_keys(self::RAISE_SIDES));
         }
 
         return array_values(array_intersect($allowed, $keys));

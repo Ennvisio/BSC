@@ -4,7 +4,8 @@ Written 2026-12-13 for the project owner. Steps 1 (tables and Roles page), 2
 (menus, pages and the user form) and 3 (sending roles to ships) were built on
 2026-12-13, so **what is saved on the Roles page takes effect in the office at
 once, and on a ship at its next sync**. Step 3 has been tested between two test
-servers, not yet on a real vessel server.
+servers, not yet on a real vessel server. Section 8 (a new ship role raising
+requisitions) was built the same day.
 The security gap in section 5 was fixed on 2026-12-13.
 The "today" columns were read from the code on `feature/offline-sync`.
 
@@ -17,6 +18,8 @@ The "today" columns were read from the code on `feature/offline-sync`.
 4. New roles can be made for **both office staff and ship crew**.
 5. The **permission list in section 3** is right.
 6. The vessel and trash gap in section 5 is fixed now, not with dynamic roles.
+7. A new ship role can be given **raising requisitions**, item and service,
+   for Deck or Engine (section 8).
 
 The rest of this document is **recommended**, not approved.
 
@@ -97,8 +100,10 @@ Exporting and printing follow the matching "view" permission.
 |---|---|---|
 | View item requisitions | All office, Ship | Yes |
 | View service requisitions | SA, GM, SRD officers, Ship (menu) | Yes |
+| Raise item requisitions, for Deck or Engine | Chief Officer, Second Engineer (fixed) | New ship roles only |
+| Raise service requisitions, for Deck or Engine | Chief Officer, Second Engineer (fixed) | New ship roles only |
 
-These are view only. Raising, approving and the rest are in section 4.
+Raising is explained in section 8. Approving and the rest are in section 4.
 
 ### Planned maintenance (PMS)
 
@@ -126,7 +131,7 @@ These stay fixed in the system, whatever is ticked on the Roles page.
 
 | Fixed rule | Reason |
 |---|---|
-| Raising, approving, delegating, rejecting, procurement and receipt of requisitions belong to the built-in roles | The approval order is written into the code. A role edit must not be able to leave a requisition with nobody to approve it. |
+| Approving, delegating, rejecting and procurement of requisitions belong to the built-in roles | The approval order is written into the code. A role edit must not be able to leave a requisition with nobody to approve it. |
 | Ship roles never delete anything | ADR-006, approved |
 | Only SA creates users, changes a user's role or vessel, blocks users and sets passwords | ADR-004 and PD-71, approved |
 | Only SA manages roles and permissions | Otherwise someone could give themselves access |
@@ -135,8 +140,8 @@ These stay fixed in the system, whatever is ticked on the Roles page.
 
 Two things follow from this:
 
-- A new ship role can view requisitions but cannot raise one until "acts as"
-  is built.
+- A new role cannot approve until "acts as" is built. A new ship role can raise,
+  and confirm receipt of what it raised, when given the permission in section 8.
 - If an approver's built-in role loses "View item requisitions", they could not
   reach their own approvals. The Roles page must refuse that change.
 
@@ -184,6 +189,7 @@ Step 2 also closed these, so that the server matches the list in section 3:
 | 1 (built) | New tables, built-in roles loaded with today's access, Roles page | 3 to 5 days |
 | 2 (built) | Menu, buttons and server checks on every page; new roles in the user form | 5 to 8 days |
 | 3 (built) | Sync to ships | 4 to 6 days, less the buttons and role comparison done in step 2 |
+| Built | New ship roles raise requisitions (section 8) | |
 | Later | "Acts as" for approvals | 3 to 5 days |
 
 All storage is in new tables. No existing migration is changed.
@@ -207,8 +213,8 @@ How step 2 works:
 - If the new tables are missing, built-in roles keep their default access and
   any other role gets none.
 - A new role lands on a page of links to what it may open. Its requisition lists
-  are view only: the whole fleet for an office role, its own vessel for a ship
-  role.
+  are view only, unless section 8 applies: the whole fleet for an office role,
+  its own vessel for a ship role.
 - Two things stay tied to built-in roles: the approval workflow, and the Master
   editing a stock figure directly in Browse Catalog.
 
@@ -229,3 +235,32 @@ To put it into use, on the cloud first and then on each ship:
 2. `php artisan sync:triggers install` (the Windows update script does both)
 3. `SYNC_TABLES` must include `@master` on the cloud, as it does in the vessel
    template. If `@master` is already on, nothing needs changing.
+
+## 8. New ship roles that raise requisitions
+
+On the Roles page a new ship role can be given "Raise item requisitions",
+"Raise service requisitions" or both, and then one side:
+
+| Side | Takes the place of | Who approves first |
+|---|---|---|
+| Deck | Chief Officer | Master |
+| Engine | Second Engineer | Chief Engineer |
+
+After that the office steps are the same for every requisition.
+
+- Built-in roles cannot be given or lose this: Chief Officer and Second Engineer
+  always raise, and no other built-in role does.
+- The requisition keeps the new role's own name. The side is kept by which
+  column of the approval record the raiser signed, so changing the role's side
+  later does not move requisitions already sent.
+- The role that raised it confirms receipt, and may reject at that point, as
+  the Chief Officer and Second Engineer do.
+- The Master confirms receipt instead if the role is switched off, loses the
+  permission, or has no active user left on the vessel, so that a delivery is
+  never stuck (approved by the owner, 2026-12-13).
+- With "Raise item requisitions", and the PMS permissions, the role can also
+  raise a requisition from a PMS job's parts.
+- It needs no new table or migration. The rules are in
+  `app/Support/RequisitionRaiser.php`.
+- A ship's server needs this version of the software before such a role can
+  raise on board.

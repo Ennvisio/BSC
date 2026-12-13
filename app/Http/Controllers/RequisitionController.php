@@ -428,10 +428,14 @@ class RequisitionController extends Controller
         // No separate self-approval click needed - submitting the wizard
         // already represents the originator signing off on their own
         // requisition, so it goes straight to Master/Chief Engineer.
-        if ($order->created_by_role === 'chief-officer') {
+        // A role made on the Roles page takes the place of one of the two, as
+        // chosen there. If it may no longer raise, the officer submitting it does.
+        $raiser = app(\App\Support\RequisitionRaiser::class);
+        $side = $raiser->sideOfRole($order->created_by_role, $raiser::ITEM) ?? $raiser->sideOfUser(auth()->user(), $raiser::ITEM);
+        if ($side === 'chief-officer') {
             $order->status = 'approved by chief-officer';
             $orderApproval->cheif_ofcr_app = $order->created_by;
-        } elseif ($order->created_by_role === 'second-engineer') {
+        } elseif ($side === 'second-engineer') {
             $order->status = 'approved by second-engineer';
             $orderApproval->second_eng_app = $order->created_by;
         } else {

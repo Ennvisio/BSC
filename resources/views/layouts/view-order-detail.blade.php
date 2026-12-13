@@ -625,7 +625,7 @@
 						<div class="od-rejected-by">
 							{{ optional($order->rejectedBy)->name ?? 'Unknown user' }}
 							@if($order->rejected_by_role)
-							<span class="role">{{ str_replace('-', ' ', $order->rejected_by_role) }}</span>
+							<span class="role">{{ app(\App\Support\RequisitionRaiser::class)->label($order->rejected_by_role) }}</span>
 							@endif
 							@if($order->rejected_at)
 							&middot; {{ \Carbon\Carbon::parse($order->rejected_at)->format('d M Y, h:i A') }}

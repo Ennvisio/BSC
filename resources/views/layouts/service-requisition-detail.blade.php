@@ -366,7 +366,7 @@
 						<div class="od-rejected-by">
 							{{ $requisition->rejectedBy->name ?? 'Unknown user' }}
 							@if($requisition->rejected_by_role)
-							<span class="role">{{ str_replace('-', ' ', $requisition->rejected_by_role) }}</span>
+							<span class="role">{{ app(\App\Support\RequisitionRaiser::class)->label($requisition->rejected_by_role) }}</span>
 							@endif
 							@if($requisition->rejected_at)
 							&middot; {{ $requisition->rejected_at->format('d M Y, h:i A') }}

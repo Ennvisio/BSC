@@ -77,7 +77,7 @@ class RolePermissionsTest extends TestCase
                 || str_contains($route->getActionName(), '\\Auth\\')) {
                 continue;
             }
-            $ruled = collect($route->gatherMiddleware())->contains(fn ($m) => is_string($m) && ($m === 'member' || str_starts_with($m, 'permission:') || str_starts_with($m, 'role:')));
+            $ruled = collect($route->gatherMiddleware())->contains(fn ($m) => is_string($m) && (preg_match('/^member(:|$)/', $m) || str_starts_with($m, 'permission:') || str_starts_with($m, 'role:')));
             if (! $ruled && ! in_array($route->uri(), self::OPEN, true)) {
                 $missing[] = implode('|', $route->methods()).' '.$route->uri();
             }

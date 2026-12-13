@@ -27,7 +27,7 @@
 			@if(!empty($formPart->declaration))
 			<div class="rf-none mt-2">
 				Declared by {{ $formPart->declaration['declared_by'] ?? '' }}
-				@if(!empty($formPart->declaration['declared_by_role']))({{ ucwords(str_replace('-', ' ', $formPart->declaration['declared_by_role'])) }})@endif
+				@if(!empty($formPart->declaration['declared_by_role']))({{ app(\App\Support\RequisitionRaiser::class)->label($formPart->declaration['declared_by_role']) }})@endif
 				on {{ \Carbon\Carbon::parse($formPart->declaration['declared_at'])->format('d M Y, h:i A') }}.
 			</div>
 			@endif

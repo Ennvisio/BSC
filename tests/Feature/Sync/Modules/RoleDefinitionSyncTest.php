@@ -134,6 +134,36 @@ class RoleDefinitionSyncTest extends BusinessSyncTestCase
         $this->assertSameRolesOnBoard();
     }
 
+    public function test_a_new_role_raises_on_board_and_the_requisition_reaches_the_office(): void
+    {
+        $this->assertCycleOk();
+        $code = $this->createRole('Third Engineer', ['requisitions.view']);
+        $this->onCloud(function () use ($code) {
+            $role = RoleDefinition::where('code', $code)->firstOrFail();
+            $this->as('admin@office.test')->post("/home/roles/{$role->id}/update", ['name' => $role->name, 'permissions' => ['requisitions.raise'], 'raise_side' => 'raise.engine'])->assertSessionHasNoErrors();
+        });
+        $this->createUser('3e@mvtest.test', $code)->assertOk();
+        $this->assertCycleOk();
+
+        $orderId = $this->draftOnBoard(['ME-100' => 2]);
+        $uuid = $this->onShip(function () use ($orderId, $code) {
+            DB::table('orders')->where('id', $orderId)->update(['created_by' => $this->userId('3e@mvtest.test'), 'created_by_role' => $code]);
+            $this->as('3e@mvtest.test')->post("/requisition/{$orderId}/submit")->assertRedirect('/pending/requisition');
+            $this->approve('ce@mvtest.test', $orderId)->assertOk();
+
+            return $this->uuidFor('orders', $orderId);
+        });
+        $this->assertCycleOk();
+
+        $this->onCloud(function () use ($uuid, $code) {
+            $order = \App\Order::findOrFail($this->idOf('orders', $uuid));
+            $this->assertSame($code, $order->created_by_role);
+            $this->assertSame($this->userId('3e@mvtest.test'), (int) $order->orderApproval->second_eng_app);
+            $this->assertSame($this->userId('ce@mvtest.test'), (int) $order->orderApproval->chief_eng_app);
+            $this->assertSame('Third Engineer', $order->receiptConfirmerLabel());
+        });
+    }
+
     public function test_the_ship_matches_the_built_in_roles_it_installed_itself(): void
     {
         foreach ([true, false] as $sameIds) {

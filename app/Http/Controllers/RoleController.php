@@ -217,7 +217,9 @@ class RoleController extends Controller
 
 		if ($role === 'chief-engineer') {
 			// The engine room's - what they approve and forward.
-			return $query->where('created_by_role', 'second-engineer');
+			// A new role raising for Engine signs in the same column.
+			return $query->where(fn ($q) => $q->where('created_by_role', 'second-engineer')
+				->orWhereHas('orderApproval', fn ($a) => $a->whereNotNull('second_eng_app')));
 		}
 
 		// Master: the whole vessel.
@@ -278,7 +280,7 @@ class RoleController extends Controller
 			return view('layouts.ship-home', compact('orders', 'drafts', 'listTitle') + $this->listViewData());
 		}
 
-		$shipRoles = array_keys(array_filter(Role::TYPE_BY_ROLE, fn ($type) => $type === 'ship'));
+		$shipRoles = app(\App\Support\RequisitionRaiser::class)->shipRoles();
 
 		$items = Item::orderBy('created_at', 'desc')->where('status', true)->get();
 		$categories = Category::orderBy('created_at', 'desc')->where('status', true)->get();

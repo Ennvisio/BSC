@@ -86,12 +86,12 @@ trait PmsAccess
 
     /**
      * Raising a requisition is the requisition module's own rule (its 'member'
-     * middleware): the vessel's chief officer or second engineer, for their own vessel.
+     * middleware): whoever raises item requisitions on this vessel, for their own vessel.
      */
     protected function canRequisitionForVessel(int $vesselId): bool
     {
         return $this->pmsIsShip()
-            && in_array($this->pmsRole(), ['chief-officer', 'second-engineer'], true)
+            && app(\App\Support\RequisitionRaiser::class)->sideOfUser(auth()->user(), \App\Support\RequisitionRaiser::ITEM) !== null
             && (int) auth()->user()->role->vessel_id === $vesselId;
     }
 
