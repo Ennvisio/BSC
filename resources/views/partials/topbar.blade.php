@@ -4,10 +4,9 @@
     @include('partials.module-switch')
   </div>
   <div class="srd-topbar-right">
-    @if(!empty(auth()->user()->role->role) && auth()->user()->role->role=='super-admin'||
-    auth()->user()->role->role=='gm-srd' )
+    @permitted('users.view')
     <a href="{{url('/home/user')}}" class="srd-icon-btn" title="Users"><i class="fas fa-user"></i></a>
-    @endif
+    @endpermitted
     <div class="dropdown">
       <a href="#" class="srd-user-chip dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
         <div class="srd-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</div>

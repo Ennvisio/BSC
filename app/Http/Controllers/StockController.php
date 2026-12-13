@@ -25,8 +25,6 @@ use Maatwebsite\Excel\Facades\Excel;
  */
 class StockController extends Controller
 {
-    private const STOCK_EDITOR_ROLES = ['master', 'chief-officer', 'second-engineer'];
-
     private StockService $stock;
 
     public function __construct(StockService $stock)
@@ -330,10 +328,10 @@ class StockController extends Controller
     private function authorizeStockEditor(): void
     {
         abort_unless(
-            in_array(auth()->user()->role->role ?? null, self::STOCK_EDITOR_ROLES, true)
+            app(\App\Support\Access::class)->allows('stock.update')
                 && ! empty(auth()->user()->role->vessel_id),
             403,
-            'Only the Master, Chief Officer or Second Engineer can maintain vessel stock.'
+            'Your role cannot maintain vessel stock.'
         );
     }
 }

@@ -171,7 +171,7 @@ img.police-st-field-loader {
 					<label> Role: </label>
 				</div>
 				<div class="col-md-7">
-					{{auth()->user()->role->role}}
+					{{ app(\App\Support\Access::class)->roleName(auth()->user()->role->role) }}
 				</div>
 			</div>
 

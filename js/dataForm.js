@@ -1782,7 +1782,7 @@ $(document).on('submit','#user_add_form',function(event){
       var  idx= table.rows().count();
       idx++;
       var rowNode = table
-      .row.add( ['<b class="serial">'+idx+'</b>', response[1]['name'], response[1]['email'], response[2]['role'], userTypeBadge(response[2]['user_type']), response[3], response[2]['created_by']+ '<br><small class="text-muted">' +String(response[1]['created_label']).replace(', ','<br>')+'</small>', response[2]['updated_by'] +'<br><small class="text-muted">'+String(response[1]['updated_label']).replace(', ','<br>')+'</small>',
+      .row.add( ['<b class="serial">'+idx+'</b>', response[1]['name'], response[1]['email'], response[2]['role_name'], userTypeBadge(response[2]['user_type']), response[3], response[2]['created_by']+ '<br><small class="text-muted">' +String(response[1]['created_label']).replace(', ','<br>')+'</small>', response[2]['updated_by'] +'<br><small class="text-muted">'+String(response[1]['updated_label']).replace(', ','<br>')+'</small>',
         '<div class="action"><button class="btn btn-info mr-1 edit-user" data-id="'+response[1]['id']+'" data-toggle="modal" data-target="#edit_template_modal"><i class="fas fa-edit"></i></button>'+
         '<button class="btn btn-danger delete-user" data-id="'+response[1]['id']+'" data-toggle="modal" data-target="#delete_template_modal"><i class="fas fa-trash-alt"></i></button><div>'])
       .order([0, 'dsc']).draw()
@@ -1947,7 +1947,7 @@ $(document).on('submit','#user_edit_form',function(event){
       '<b class="serial">'+tr_sl+'</b>',
       response[1]['name'],
       response[1]['email'],
-      response[2]['role'], userTypeBadge(response[2]['user_type']),
+      response[2]['role_name'], userTypeBadge(response[2]['user_type']),
       response[3], 
       response[2]['created_by']+'<br><small class="text-muted">'+String(response[1]['created_label']).replace(', ','<br>')+'</small>', 
       response[2]['updated_by']+'<br><small class="text-muted">'+String(response[1]['updated_label']).replace(', ','<br>')+'</small>',  

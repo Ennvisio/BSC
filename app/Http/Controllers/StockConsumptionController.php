@@ -222,7 +222,7 @@ class StockConsumptionController extends Controller
     private function authorizeMember(): void
     {
         abort_unless(
-            in_array(auth()->user()->role->role ?? null, ['chief-officer', 'second-engineer'], true),
+            app(\App\Support\Access::class)->allows('consumption.log') && ! empty(auth()->user()->role->vessel_id),
             403
         );
     }

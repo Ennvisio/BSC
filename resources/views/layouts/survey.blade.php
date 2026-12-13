@@ -24,7 +24,9 @@
 			@endif
 
 			<div class="right-buttons">
+				@permitted('surveys.edit')
 				<button type="button" class="btn btn-primary" data-toggle="modal" data-target="#myModal"> <i class="fas fa-plus-square"></i> Add New Survey </button>
+				@endpermitted
 				<button class="btn btn-info btn-bvprint" onClick="print_this();"><i class="fa fa-print"></i>  Print</button>
 			</div>
 		</div>

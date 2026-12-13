@@ -577,6 +577,10 @@ class RoleController extends Controller
 							});
 					})
 					->orderBy('updated_at', 'desc'));
+			} else {
+				// No queue of its own (super-admin, or a role made on the Roles
+				// page): the fleet-wide list is the one that answers "pending".
+				return redirect()->route('get.all.order', ['status' => 'pending']);
 			}
 			return view('layouts.order', compact('orders', 'items', 'categories', 'vessels') + $this->listViewData());
 		}
@@ -726,6 +730,9 @@ class RoleController extends Controller
 					$q->where('marine_superintendent_app', '!=', null);
 				})
 				->orderBy('updated_at', 'desc'));
+		} else {
+			// No queue of its own, as in pendingRequisition().
+			return redirect()->route('get.all.order');
 		}
 		// Ship users returned above; everything reaching here is shore side.
 		return view('layouts.order', compact('orders', 'items', 'categories', 'vessels') + $this->listViewData());

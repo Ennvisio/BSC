@@ -69,7 +69,7 @@ class PmsCounterReadingController extends Controller
     public function destroy(PmsCounterReading $reading, PmsJobScheduler $scheduler)
     {
         $component = PmsComponent::withTrashed()->findOrFail($reading->component_id);
-        $this->authorizePmsEdit($component->vessel_id);
+        $this->authorizePmsDelete($component->vessel_id);
 
         $reading->delete();
         $scheduler->refreshComponent($component);

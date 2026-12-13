@@ -6,8 +6,10 @@
 			<strong class="pptitle">Equipment &amp; Maker List &mdash; {{ $vessel->name ?? '' }}</strong>
 			@unless($locked ?? false)
 			<div class="right-buttons">
+				@permitted('equipment.edit')
 				<button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#add-equipment-modal"><i class="fas fa-plus-square"></i> Add Equipment</button>
 				<button type="button" class="btn btn-sm btn-info" data-toggle="modal" data-target="#upload-equipment-modal"><i class="fas fa-upload"></i> Upload Sheet</button>
+				@endpermitted
 			</div>
 			@endunless
 		</div>

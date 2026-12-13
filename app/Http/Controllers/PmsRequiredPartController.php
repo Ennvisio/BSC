@@ -125,7 +125,9 @@ class PmsRequiredPartController extends Controller
 
     public function destroy(PmsRequiredPart $part, PmsPartsService $service)
     {
-        $this->authorizeJobPart($part);
+        // Template rows belong to a definition and are edited with it.
+        abort_unless($part->job_id, 404);
+        $this->authorizePmsDelete(PmsJob::findOrFail($part->job_id)->vessel_id);
         $this->refuseIfRequisitioned($part, $service);
 
         $part->delete();

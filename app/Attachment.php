@@ -160,11 +160,15 @@ class Attachment extends Model
         return round($bytes / (1024 * 1024), 1).' MB';
     }
 
+    /** Files are attached to requisitions, service requisitions and stock consumptions. */
+    private const RECORD_PERMISSIONS = ['requisitions.view', 'service_requisitions.view', 'consumption.view'];
+
     /**
      * PD-23 (approved 2026-12-05): who may open this file. The uploader
-     * always; office users as before (they can see every vessel's
+     * always; office users for any vessel (they can see every vessel's
      * requisitions, see OrderPrintController::authorizeViewer()); a ship
      * user only when the file is linked to a record of their own vessel.
+     * Either way their role must be able to open something files belong to.
      * A user with no role sees only their own uploads.
      */
     public function isViewableBy(?User $user): bool
@@ -178,6 +182,9 @@ class Attachment extends Model
 
         $role = $user->role;
         if ($role === null) {
+            return false;
+        }
+        if (array_intersect(self::RECORD_PERMISSIONS, app(\App\Support\Access::class)->permissionsOf($user)) === []) {
             return false;
         }
         if ($role->vessel_id === null) {

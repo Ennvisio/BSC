@@ -6,7 +6,9 @@
 			<strong class="pptitle">Item List</strong>
 
 			<div class="right-buttons">		
+				@permitted('catalog.import')
 				<button type="button" class="btn btn-primary" data-toggle="modal" data-target="#myModal"> <i class="fas fa-plus-square"></i> Add New Item </button>		
+				@endpermitted
 				<button class="btn btn-info btn-bvprint" onClick="print_this();"><i class="fa fa-print"></i>  Print</button>
 			</div>
 		</div>

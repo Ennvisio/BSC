@@ -81,14 +81,14 @@ class VesselAndTrashAccessTest extends TestCase
     public function test_super_admin_and_gm_srd_pass_the_role_check(string $method, string $address): void
     {
         foreach (['super-admin', 'gm-srd'] as $role) {
-            $user = $this->makeUser($role);
+            $this->actingAs($user = $this->makeUser($role));
             $request = \Illuminate\Http\Request::create($address, $method);
             $request->setUserResolver(fn () => $user);
             $route = app('router')->getRoutes()->match($request);
-            $rule = collect($route->gatherMiddleware())->first(fn ($m) => is_string($m) && str_starts_with($m, 'role:'));
+            $rule = collect($route->gatherMiddleware())->first(fn ($m) => is_string($m) && str_starts_with($m, 'permission:'));
 
-            $this->assertNotNull($rule, "{$address} has no role rule");
-            $response = (new \App\Http\Middleware\RequireRole)->handle($request, fn () => response('passed'), ...explode(',', substr($rule, 5)));
+            $this->assertNotNull($rule, "{$address} has no permission rule");
+            $response = app(\App\Http\Middleware\RequirePermission::class)->handle($request, fn () => response('passed'), ...explode(',', substr($rule, 11)));
             $this->assertSame('passed', $response->getContent(), $role);
         }
     }

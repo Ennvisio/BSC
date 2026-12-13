@@ -1,5 +1,8 @@
 @extends('layouts.admin-master')
 @section('main-content')
+@php
+  $access = app(\App\Support\Access::class);
+@endphp
 <div class="col-lg-6 col-xl-12">
 	<div class="card">
 		<div class="card-header pv-card-hader">
@@ -38,8 +41,8 @@
 					<label class="mb-1" for="filter_role">Role</label>
 					<select id="filter_role" class="form-control form-control-sm">
 						<option value="">All roles</option>
-						@foreach($data['roles']->pluck('role')->unique()->sort() as $roleSlug)
-						<option value="{{ $roleSlug }}">{{ ucwords(str_replace('-', ' ', $roleSlug)) }}</option>
+						@foreach($data['roles']->pluck('role')->unique()->map(fn ($code) => $access->roleName($code))->unique()->sort() as $roleName)
+						<option value="{{ $roleName }}">{{ $roleName }}</option>
 						@endforeach
 					</select>
 				</div>
@@ -94,7 +97,7 @@
 						<td class="sl_no"> <b class="serial"> {{$loop->iteration}}</b> </td>
 						<td>{{!empty($role->user->name)?$role->user->name:''}}</td>
 						<td>{{!empty($role->user->email)?$role->user->email:''}}</td>
-						<td>{{!empty($role->role)?$role->role:''}}</td>
+						<td>{{ $access->roleName($role->role) }}</td>
 						<td>
 							@if(!empty($role->user_type))
 							<span class="badge {{ $userTypeBadge }}">{{ strtoupper($role->user_type) }}</span>
@@ -185,21 +188,9 @@
 						<div class="col-md-7">
 							<select class="form-control User_Role" name="User_Role">
 								<option selected="" value="">-- Choose Role --</option>
-								<option value="second-engineer" class="ship_role">Second Engineer</option>
-								<option value="chief-officer" class="ship_role">Chief Officer</option>
-								<option value="master" class="ship_role">Master</option>
-								<option value="chief-engineer" class="ship_role">Chief Engineer</option>
-								<option value="am-srd" class="admin_role role-srd">AM-(SRD)</option>
-								<option value="agm-srd" class="admin_role role-srd">AGM-(SRD)</option>
-								<option value="dgm-srd" class="admin_role role-srd">DGM-(SRD)</option>
-								<option value="superintendent-srd" class="admin_role role-srd">Superintendent-(SRD)</option>
-								<option value="gm-srd" class="admin_role role-srd">GM-(SRD)</option>
-								<option value="dgm-ssm" class="admin_role role-ssm">DGM-(SSM)</option>
-								<option value="agm-ssm" class="admin_role role-ssm">AGM-(SSM)</option>
-								<option value="am-ssm" class="admin_role role-ssm">AM-(SSM)</option>
-								<option value="superintendent-ssm" class="admin_role role-ssm">Superintendent-(SSM)</option>
-								<option value="technical-superintendent" class="admin_role role-srd">Technical Superintendent</option>
-								<option value="marine-superintendent" class="admin_role role-srd">Marine Superintendent</option>
+								@foreach($data['roleDefinitions'] as $definition)
+								<option value="{{ $definition->code }}" class="{{ $definition->department === 'ship' ? 'ship_role' : 'admin_role role-'.$definition->department }}">{{ $definition->name }}</option>
+								@endforeach
 							</select>
 						</div>
 					</div>
@@ -292,21 +283,9 @@
 						<div class="col-md-7">
 							<select class="form-control User_Role" name="User_Role">
 								<option selected="" value="">-- Choose Role --</option>
-								<option value="second-engineer" class="ship_role role_opt">Second Engineer</option>
-								<option value="chief-officer" class="ship_role role_opt">Chief Officer</option>
-								<option value="master" class="ship_role role_opt">Master</option>
-								<option value="chief-engineer" class="ship_role role_opt">Chief Engineer</option>
-								<option value="am-srd" class="admin_role role-srd role_opt">AM-(SRD)</option>
-								<option value="agm-srd" class="admin_role role-srd role_opt">AGM-(SRD)</option>
-								<option value="dgm-srd" class="admin_role role-srd role_opt">DGM-(SRD)</option>
-								<option value="superintendent-srd" class="admin_role role-srd role_opt">Superintendent-(SRD)</option>
-								<option value="gm-srd" class="admin_role role-srd role_opt">GM-(SRD)</option>
-								<option value="dgm-ssm" class="admin_role role-ssm role_opt">DGM-(SSM)</option>
-								<option value="agm-ssm" class="admin_role role-ssm role_opt">AGM-(SSM)</option>
-								<option value="am-ssm" class="admin_role role-ssm role_opt">AM-(SSM)</option>
-								<option value="superintendent-ssm" class="admin_role role-ssm role_opt">Superintendent-(SSM)</option>
-								<option value="technical-superintendent" class="admin_role role-srd role_opt">Technical Superintendent</option>
-								<option value="marine-superintendent" class="admin_role role-srd role_opt">Marine Superintendent</option>
+								@foreach($data['roleDefinitions'] as $definition)
+								<option value="{{ $definition->code }}" class="{{ $definition->department === 'ship' ? 'ship_role' : 'admin_role role-'.$definition->department }} role_opt">{{ $definition->name }}</option>
+								@endforeach
 							</select>
 						</div>
 					</div>

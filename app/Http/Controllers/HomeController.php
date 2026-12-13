@@ -1,5 +1,6 @@
 <?php
 namespace App\Http\Controllers;
+use App\Support\Access;
 use App\Boiler;
 use App\BudgetGroup;
 use App\Category;
@@ -53,6 +54,12 @@ class HomeController extends Controller
   }
   public function index()
   {
+    // A role made on the Roles page has no approval queue, so it lands on links
+    // to the pages it may open rather than on a built-in role's dashboard.
+    if (app(Access::class)->isCustom(auth()->user())) {
+      return view('layouts.role-home');
+    }
+
     if(!empty(auth()->user()->role->role && auth()->user()->role->user_type=='ship')){
       if(in_array(auth()->user()->role->role, ['second-engineer', 'chief-officer', 'chief-engineer', 'master'])){
         // A real dashboard, landing on login instead of bouncing straight to
@@ -106,8 +113,10 @@ class HomeController extends Controller
         $plainOrders = true;
 
         return view('layouts.ship-home', compact('orders', 'drafts', 'stats', 'serviceStats', 'listTitle', 'plainOrders'));
-      }else{
+      }elseif(app(Access::class)->allows('requisitions.view')){
         return redirect('/pending/requisition');
+      }else{
+        return view('layouts.role-home');
       }
     }
     elseif(!empty(auth()->user()->role->role && auth()->user()->role->user_type=='ssm')){
@@ -172,8 +181,8 @@ class HomeController extends Controller
   /**
    * The fleet overview every shore SRD/SSM dashboard shows (Fleet cards,
    * Validity of Certificates, Survey Report - partials.fleet-overview).
-   * Certificates/Surveys only link through for the roles allowed to open
-   * those pages (authorizeFleetRecords), so nobody gets a card that 403s.
+   * The partial shows each part only to roles that may open its page, so
+   * nobody gets a card that 403s.
    */
   private function fleetOverviewData(): array
   {
@@ -186,7 +195,6 @@ class HomeController extends Controller
       // own certificates rather than the legacy fixed certificate-type list
       // (see App\CertificateValidityReport for why that grid no longer fits).
       'certificateReport' => \App\CertificateValidityReport::forVessels($vessels),
-      'fleetRecordsLinks' => $this->isFleetRecordsAdmin(),
     ];
   }
 
@@ -222,48 +230,28 @@ class HomeController extends Controller
     ];
   }
   /**
-   * Certificates/Surveys are fleet-wide reference data, reachable two ways:
-   * super-admin/admin and every SRD/SSM role (GM (SRD) included) manage the
-   * whole fleet (any vessel, plus the
-   * certificate TYPE catalog itself - category/validity/permanent); a
-   * vessel's own Master/Chief Engineer see and add records for their OWN
-   * vessel only, never another one and never the type catalog (that stays
-   * standardized fleet-wide, matching the TEC-04 Certificate Checklist's own
-   * fixed nomenclature).
+   * Certificates and surveys are reached two ways: office roles work on the
+   * whole fleet, ship roles only on their OWN vessel. Which roles may open them
+   * at all is the routes' `permission:` rule; this is the vessel half of it.
    */
-  private function isFleetRecordsAdmin(): bool
+  private function isPinnedToVessel(): bool
   {
-    return in_array(auth()->user()->role->role ?? null, ['super-admin', 'admin'], true)
-      || in_array(auth()->user()->role->user_type ?? null, ['srd', 'ssm'], true);
+    return (auth()->user()->role->user_type ?? null) === 'ship';
   }
 
-  /** Any ship-level role (Master, Chief Engineer, Chief Officer, Second
-   * Engineer, Operator) tied to a vessel. Wider than isVesselRecordsManager(),
-   * which stays Master/Chief Engineer for certificate and survey records. */
-  private function isShipCrew(): bool
+  /** A ship user with no vessel has no records to be shown, so refuse rather than fall through to the fleet. */
+  private function refuseShipUserWithoutVessel(): void
   {
-    return (auth()->user()->role->user_type ?? null) === 'ship'
-      && ! empty(auth()->user()->role->vessel_id);
-  }
-
-  private function isVesselRecordsManager(): bool
-  {
-    return in_array(auth()->user()->role->role ?? null, ['master', 'chief-engineer'], true)
-      && ! empty(auth()->user()->role->vessel_id);
-  }
-
-  private function authorizeFleetRecords(): void
-  {
-    abort_unless($this->isFleetRecordsAdmin() || $this->isVesselRecordsManager(), 403);
+    abort_if($this->isPinnedToVessel() && empty(auth()->user()->role->vessel_id), 403);
   }
 
   public function getSurvey()
   {
-    $this->authorizeFleetRecords();
+    $this->refuseShipUserWithoutVessel();
 
     $surveys = Survey::orderBy('created_at', 'desc')->where('status', true)->get();
 
-    if ($this->isVesselRecordsManager()) {
+    if ($this->isPinnedToVessel()) {
       $vessel_surveys = VesselSurvey::where('status', true)
         ->where('vessel_id', auth()->user()->role->vessel_id)
         ->orderBy('created_at', 'desc')->get();
@@ -281,7 +269,7 @@ class HomeController extends Controller
   }
   public function storeSurvey(SurveyFormValidate $request)
   {
-    $this->authorizeFleetRecords();
+    $this->refuseShipUserWithoutVessel();
 
     $survey=new VesselSurvey;
     $survey->survey_id=$request->Survey_Name;
@@ -291,7 +279,7 @@ class HomeController extends Controller
     // A vessel's own Master/Chief Engineer can only ever record a survey
     // against their own vessel - the posted Vessel_Name is trusted only from
     // the fleet-wide admin roles, who can genuinely pick any vessel.
-    $survey->vessel_id=$this->isVesselRecordsManager() ? auth()->user()->role->vessel_id : $request->Vessel_Name;
+    $survey->vessel_id=$this->isPinnedToVessel() ? auth()->user()->role->vessel_id : $request->Vessel_Name;
     $survey->created_by=auth()->user()->id;
     $survey->save();
     $newsurvey=VesselSurvey::with('vessel')->with('Survey')->where('id',$survey->id)->first();
@@ -301,11 +289,11 @@ class HomeController extends Controller
   }
   public function getOneSurvey($id)
   {
-    $this->authorizeFleetRecords();
+    $this->refuseShipUserWithoutVessel();
 
     $survey=VesselSurvey::with('vessel')->with('survey')->where('id',$id)->first();
 
-    if ($this->isVesselRecordsManager() && (! $survey || $survey->vessel_id != auth()->user()->role->vessel_id)) {
+    if ($this->isPinnedToVessel() && (! $survey || $survey->vessel_id != auth()->user()->role->vessel_id)) {
       abort(404);
     }
 
@@ -313,16 +301,16 @@ class HomeController extends Controller
   }
   public function updateOneSurvey(SurveyFormValidate $request)
   {
-    $this->authorizeFleetRecords();
+    $this->refuseShipUserWithoutVessel();
 
     $survey=VesselSurvey::findOrFail($request->survey_Id);
 
-    if ($this->isVesselRecordsManager() && $survey->vessel_id != auth()->user()->role->vessel_id) {
+    if ($this->isPinnedToVessel() && $survey->vessel_id != auth()->user()->role->vessel_id) {
       abort(403, 'This survey belongs to a different vessel.');
     }
 
     $survey->survey_id=$request->Survey_Name;
-    $survey->vessel_id=$this->isVesselRecordsManager() ? auth()->user()->role->vessel_id : $request->Vessel_Name;
+    $survey->vessel_id=$this->isPinnedToVessel() ? auth()->user()->role->vessel_id : $request->Vessel_Name;
     $survey->society_name=$request->Survey_Society;
     $survey->survey_date=$request->Survey_Date;
     $survey->survey_exp_date=$request->Survey_Expire_Date;
@@ -334,11 +322,11 @@ class HomeController extends Controller
   }
   public function deleteOneSurvey(Request $request)
   {
-    $this->authorizeFleetRecords();
+    $this->refuseShipUserWithoutVessel();
 
     $survey =VesselSurvey::findOrFail($request->id);
 
-    if ($this->isVesselRecordsManager() && $survey->vessel_id != auth()->user()->role->vessel_id) {
+    if ($this->isPinnedToVessel() && $survey->vessel_id != auth()->user()->role->vessel_id) {
       abort(403, 'This survey belongs to a different vessel.');
     }
 
@@ -349,14 +337,14 @@ class HomeController extends Controller
   }
   public function getCertificates()
   {
-    $this->authorizeFleetRecords();
+    $this->refuseShipUserWithoutVessel();
 
     // The list Master/Chief Engineer choose from when recording a
     // certificate. Maintained on its own Admin page - see
     // getCertificateCategories below.
     $categories = CertificateCategory::where('status', true)->orderBy('name')->get();
 
-    if ($this->isVesselRecordsManager()) {
+    if ($this->isPinnedToVessel()) {
       $vessel_certificates = VesselCertificate::with('category')->where('status', true)
         ->where('vessel_id', auth()->user()->role->vessel_id)
         ->orderBy('created_at', 'desc')->get();
@@ -375,12 +363,12 @@ class HomeController extends Controller
   }
   public function certificateStore(CertificateFormValidate $request)
   {
-    $this->authorizeFleetRecords();
+    $this->refuseShipUserWithoutVessel();
 
     $certificate=new VesselCertificate; 
     $certificate->title=trim($request->title);
     $certificate->category_id=$request->category_id;
-    $certificate->vessel_id=$this->isVesselRecordsManager() ? auth()->user()->role->vessel_id : $request->Vessel_Name;
+    $certificate->vessel_id=$this->isPinnedToVessel() ? auth()->user()->role->vessel_id : $request->Vessel_Name;
     $certificate->issue_auth=$request->Issuing_Authority;
     $certificate->issue_date=$request->Issue_Date;
     $certificate->is_permanent=$request->boolean('is_permanent');
@@ -406,11 +394,11 @@ class HomeController extends Controller
 
  public function getOneCertificate($id)
  {
-  $this->authorizeFleetRecords();
+  $this->refuseShipUserWithoutVessel();
 
   $vessel_certificate = VesselCertificate::with('vessel')->with('category')->where('id', $id)->first();
 
-  if ($this->isVesselRecordsManager() && (! $vessel_certificate || $vessel_certificate->vessel_id != auth()->user()->role->vessel_id)) {
+  if ($this->isPinnedToVessel() && (! $vessel_certificate || $vessel_certificate->vessel_id != auth()->user()->role->vessel_id)) {
     abort(404);
   }
 
@@ -466,11 +454,11 @@ private function certificateFileFacts(string $path): array
 }
 public function updateOneCertificate(CertificateEditFormVal $request)
 {
-  $this->authorizeFleetRecords();
+  $this->refuseShipUserWithoutVessel();
 
   $certificate= VesselCertificate::findOrFail($request->Cert_Id);
 
-  if ($this->isVesselRecordsManager() && $certificate->vessel_id != auth()->user()->role->vessel_id) {
+  if ($this->isPinnedToVessel() && $certificate->vessel_id != auth()->user()->role->vessel_id) {
     abort(403, 'This certificate belongs to a different vessel.');
   }
 
@@ -481,7 +469,7 @@ public function updateOneCertificate(CertificateEditFormVal $request)
   $certificate->is_permanent=$request->boolean('is_permanent');
   $certificate->validity_years=$certificate->is_permanent ? null : $request->validity_years;
   $certificate->exp_date=$this->expiryDateFor($request, $certificate->is_permanent);
-  $certificate->vessel_id=$this->isVesselRecordsManager() ? auth()->user()->role->vessel_id : $request->Vessel_Name;
+  $certificate->vessel_id=$this->isPinnedToVessel() ? auth()->user()->role->vessel_id : $request->Vessel_Name;
   $newCopy = null;
   if($request->hasFile('Certificate_Copy')){
    // PD-62 (approved 2026-11-23): the previous copy is kept, not deleted;
@@ -504,11 +492,11 @@ public function updateOneCertificate(CertificateEditFormVal $request)
 }
 public function deleteOneCertificate(Request $request)
 {
-  $this->authorizeFleetRecords();
+  $this->refuseShipUserWithoutVessel();
 
   $certificate =VesselCertificate::findOrFail($request->id);
 
-  if ($this->isVesselRecordsManager() && $certificate->vessel_id != auth()->user()->role->vessel_id) {
+  if ($this->isPinnedToVessel() && $certificate->vessel_id != auth()->user()->role->vessel_id) {
     abort(403, 'This certificate belongs to a different vessel.');
   }
 
@@ -549,12 +537,11 @@ private function expiryDateFor(Request $request, bool $isPermanent): ?string
 /**
  * Certificate CATEGORY management - the sections of the TEC-04 Certificate
  * Checklist that each vessel's certificates are filed under. One fleet-wide
- * list, maintained by the fleet records admins and also by any ship-level
- * role (isShipCrew) - an edit applies to every vessel, since the list is shared.
+ * list: an edit applies to every vessel.
  */
 public function getCertificateCategories()
 {
-  abort_unless($this->isFleetRecordsAdmin() || $this->isShipCrew(), 403);
+  $this->refuseShipUserWithoutVessel();
 
   $categories = CertificateCategory::where('status', true)->orderBy('name')->get();
 
@@ -563,7 +550,7 @@ public function getCertificateCategories()
 
 public function storeCertificateCategory(CertificateCategoryFormValidate $request)
 {
-  abort_unless($this->isFleetRecordsAdmin() || $this->isShipCrew(), 403);
+  $this->refuseShipUserWithoutVessel();
 
   $category = new CertificateCategory;
   $category->name = trim($request->name);
@@ -576,7 +563,7 @@ public function storeCertificateCategory(CertificateCategoryFormValidate $reques
 
 public function updateCertificateCategory(CertificateCategoryFormValidate $request)
 {
-  abort_unless($this->isFleetRecordsAdmin() || $this->isShipCrew(), 403);
+  $this->refuseShipUserWithoutVessel();
 
   $category = CertificateCategory::findOrFail($request->category_id);
   $category->name = trim($request->name);
@@ -588,7 +575,7 @@ public function updateCertificateCategory(CertificateCategoryFormValidate $reque
 
 public function deleteCertificateCategory(Request $request)
 {
-  abort_unless($this->isFleetRecordsAdmin() || $this->isShipCrew(), 403);
+  $this->refuseShipUserWithoutVessel();
 
   $category = CertificateCategory::findOrFail($request->id);
 
@@ -647,13 +634,9 @@ public function getCategory(){
   $categories=Category::orderBy('created_at','desc')->where('status',true)->get();
   return view('layouts.category',compact('categories'));
 }
-/** PD-71 B (approved 2026-11-23): only a Superadmin maintains requisition categories. */
-private function authorizeCategoryMaintenance(): void
-{
-  abort_unless($this->isSuperAdmin(), 403, 'Only a Superadmin can maintain requisition categories.');
-}
+/* Requisition categories: changed with requisition_categories.manage, which only
+ * a Superadmin has by default (PD-71 B, approved 2026-11-23). */
 public function storeCategory(CategoryFormValidate $request){
- $this->authorizeCategoryMaintenance();
  $category = new Category;
  $category->name=$request->name;
  $category->symbol=$request->symbol;
@@ -665,7 +648,6 @@ public function storeCategory(CategoryFormValidate $request){
  return array($data,$category);
 }
 public function updateCategory(CategoryFormValidate $request){
- $this->authorizeCategoryMaintenance();
  $category = Category::findOrFail($request->Category_Id);
  $category->name=$request->name;
  $category->symbol=$request->symbol;
@@ -675,26 +657,20 @@ public function updateCategory(CategoryFormValidate $request){
  return array($data,$category);
 }
 public function deleteCategory(Request $request){
-  $this->authorizeCategoryMaintenance();
   $category =Category::findOrFail($request->id);
   $category->status = false;
   $category->update();
   $data ="Requested Category has been deleted successfully!";
   return array($data);
 }
-/** Budget Groups: super-admin, plus any ship-level role.
- * One fleet-wide list - an edit applies to every vessel. */
-private function canManageBudgetGroups(): bool
-{
-  return (auth()->user()->role->role ?? null) === 'super-admin' || $this->isShipCrew();
-}
+/** Budget Groups are one fleet-wide list - an edit applies to every vessel. */
 public function getBudgetGroup(){
-  abort_unless($this->canManageBudgetGroups(), 403);
+  $this->refuseShipUserWithoutVessel();
   $budgetGroups=BudgetGroup::orderBy('created_at','desc')->where('status',true)->get();
   return view('layouts.budget-group',compact('budgetGroups'));
 }
 public function storeBudgetGroup(BudgetGroupFormValidate $request){
- abort_unless($this->canManageBudgetGroups(), 403);
+ $this->refuseShipUserWithoutVessel();
  $budgetGroup = new BudgetGroup;
  $budgetGroup->name=$request->name;
  $budgetGroup->kind=$request->kind ?: BudgetGroup::KIND_ITEM;
@@ -706,7 +682,7 @@ public function storeBudgetGroup(BudgetGroupFormValidate $request){
  return array($data,$budgetGroup);
 }
 public function updateBudgetGroup(BudgetGroupFormValidate $request){
- abort_unless($this->canManageBudgetGroups(), 403);
+ $this->refuseShipUserWithoutVessel();
  $budgetGroup = BudgetGroup::findOrFail($request->BudgetGroup_Id);
  $budgetGroup->name=$request->name;
  $budgetGroup->kind=$request->kind ?: $budgetGroup->kind;
@@ -716,7 +692,7 @@ public function updateBudgetGroup(BudgetGroupFormValidate $request){
  return array($data,$budgetGroup);
 }
 public function deleteBudgetGroup(Request $request){
-  abort_unless($this->canManageBudgetGroups(), 403);
+  $this->refuseShipUserWithoutVessel();
   $budgetGroup =BudgetGroup::findOrFail($request->id);
   $budgetGroup->status = false;
   $budgetGroup->update();
@@ -830,6 +806,12 @@ public function getOrder(Request $request){
   } elseif($role=='super-admin' || $role=='gm-srd' || $role=='technical-superintendent' || $role=='marine-superintendent'){
     $query = Order::where('ord_status',true);
     $filterable = true;
+  } elseif(app(Access::class)->isCustom(auth()->user())){
+    // A role made on the Roles page: the fleet's for an office role, its own
+    // vessel's for a ship role. View only, since it is in no approval step.
+    $filterable = ! $this->isPinnedToVessel();
+    $query = Order::where('ord_status',true)
+      ->when(! $filterable, fn ($q) => $q->where('vessel_id', auth()->user()->role->vessel_id));
   } else {
     $query = Order::whereRaw('1 = 0');
     $filterable = false;
@@ -1574,15 +1556,66 @@ private function isSuperAdmin(): bool
   return (auth()->user()->role->role ?? null) === 'super-admin';
 }
 
+/**
+ * A Superadmin's account is not in the Users list, so the others who may correct
+ * a name or e-mail cannot reach it by its address either: changing its e-mail
+ * would let them reset its password.
+ */
+private function refuseSuperAdminAccount(User $user): void
+{
+  abort_if(($user->role->role ?? null) === 'super-admin' && ! $this->isSuperAdmin(), 403, 'Only a Superadmin can open this account.');
+}
+
+/** The roles the user form offers: those in use, except Super Admin and Operator, which this form has never offered. */
+private function rolesForUserForm()
+{
+  return collect(app(Access::class)->definitions() ?: \App\RoleDefinition::builtIns())
+    ->filter(fn ($definition) => $definition->is_active)
+    ->except(['super-admin', 'operator']);
+}
+
+/**
+ * The department (user_type) of the role being given to a user. Refuses a role
+ * that does not exist or is switched off, and a ship role without a vessel.
+ */
+private function departmentForNewRole(Request $request, ?Role $current = null): string
+{
+  $refuse = fn (string $field, string $message) => throw \Illuminate\Validation\ValidationException::withMessages([$field => $message]);
+  $code = $request->User_Role;
+  $unchanged = $current !== null && $current->role === $code;
+  $definition = app(Access::class)->definition($code);
+
+  $department = \App\Role::TYPE_BY_ROLE[$code] ?? $definition->department ?? ($unchanged ? $current->user_type : null);
+  if (! $department || ($definition && ! $definition->is_active && ! $unchanged)) {
+    $refuse('User_Role', 'This role does not exist or is switched off. Please choose another role.');
+  }
+
+  // The built-in roles keep the form's own rule (a vessel must be chosen there).
+  if ($department === 'ship' && ! isset(\App\Role::TYPE_BY_ROLE[$code])) {
+    if (! \App\Vessel::whereKey((int) $request->Vessel_Name)->exists()) {
+      $refuse('Vessel_Name', 'Please choose a vessel for a ship role.');
+    }
+    // The role itself is not sent to ships yet (dynamic roles, step 3), so on
+    // board this user would be able to open nothing.
+    if (app(\App\Support\AppMode::class)->vesselIsOfflineEnabled((int) $request->Vessel_Name)) {
+      $refuse('User_Role', 'This vessel uses its own onboard NaviSuite server, which cannot receive new roles yet. Please choose a built-in ship role.');
+    }
+  }
+
+  return $department;
+}
+
 public function getUser(){
  $this->refuseVesselUserAdministration();
  $data['vessels']=Vessel::orderBy('updated_at','desc')->where('status',true)->get();
  $data['roles']=Role::where('role','!=','super-admin')->where('status',true)->orderBy('created_at','desc')->get();
+ $data['roleDefinitions']=$this->rolesForUserForm();
  return view('layouts.user',compact('data'));
 }
 public function storeUser(UserFormVal $request){
   $this->refuseVesselUserAdministration();
   abort_unless($this->isSuperAdmin(), 403, 'Only a Superadmin can create users.');
+  $userType = $this->departmentForNewRole($request);
 
   $user= new User;
   $user->name= $request->User_Name;
@@ -1595,13 +1628,13 @@ public function storeUser(UserFormVal $request){
     $role->vessel_id= $request->Vessel_Name;
   }
   $role->role=$request->User_Role;
-  // The role decides the department; the radio is only the fallback for a
-  // role this app doesn't know, so a forgotten radio can't leave it blank.
-  $role->user_type=\App\Role::TYPE_BY_ROLE[$request->User_Role] ?? $request->user_type;
+  // The role decides the department, so a forgotten radio can't leave it blank.
+  $role->user_type=$userType;
   $role->created_by=auth()->user()->name;
   $role->updated_by=auth()->user()->name;
   $role->save();
   $vessel_name=!empty($role->vessel->name)?$role->vessel->name:'';
+  $role->setAttribute('role_name', app(Access::class)->roleName($role->role));
   // Readable stamps for the row the page adds without reloading - the same
   // format the table renders on load.
   $user->setAttribute('created_label', $user->created_at->format('d M Y, h:i A'));
@@ -1626,6 +1659,7 @@ public function deleteUser(Request $req){
 public function getOneUser($id){
   $this->refuseVesselUserAdministration();
   $user = User::findOrFail($id);
+  $this->refuseSuperAdminAccount($user);
   $role = Role::findOrFail($user->role->id);
   $vessel_name = !empty($role->vessel->name)?$role->vessel->name:'';
   return array ($user, $role, $vessel_name);
@@ -1634,6 +1668,7 @@ public function updateOneUser(updateUserFormVal $request){
   $this->refuseVesselUserAdministration();
   abort_if($request->filled('password') && ! $this->isSuperAdmin(), 403, 'Only a Superadmin can change another user\'s password.');
   $user = User::findOrFail($request->user_id);
+  $this->refuseSuperAdminAccount($user);
   // PD-71 A (approved 2026-11-23): only a Superadmin changes a user's role.
   // The role record also holds the vessel the role is for, so moving a user
   // to another vessel counts as a role change.
@@ -1644,6 +1679,7 @@ public function updateOneUser(updateUserFormVal $request){
       || ($current->vessel_id ? (int) $current->vessel_id : null) !== $newVessel;
     abort_if($roleChanged, 403, 'Only a Superadmin can change a user\'s role or vessel.');
   }
+  $userType = $this->departmentForNewRole($request, $user->role);
   $user->email=$request->email;
   $user->name=$request->User_Name;
   if ($request->filled('password')) {
@@ -1657,11 +1693,12 @@ public function updateOneUser(updateUserFormVal $request){
   }else{
     $role->vessel_id=null;
   }
-  $role->user_type=\App\Role::TYPE_BY_ROLE[$request->User_Role] ?? $request->user_type;
+  $role->user_type=$userType;
   $role->updated_by=auth()->user()->name;
   $role->update();
   $user->setAttribute('created_label', $user->created_at->format('d M Y, h:i A'));
   $user->setAttribute('updated_label', $user->updated_at->format('d M Y, h:i A'));
+  $role->setAttribute('role_name', app(Access::class)->roleName($role->role));
   $data ="Requested user has been updated successfully.";
   $vessel_name = !empty($role->vessel->name)?$role->vessel->name:'';
   return array ($data,$user, $role, $vessel_name);
@@ -1734,7 +1771,9 @@ public function searchOrder(Request $req){
   $items =Item::orderBy('created_at','desc')->where('status',true)->get();
   $categories =Category::orderBy('created_at','desc')->where('status',true)->get();
   $vessels =Vessel::orderBy('created_at','desc')->where('status',true)->get();
-  $ship_id=$req->ship_id;
+  // A ship user only ever searches their own vessel's requisitions.
+  $this->refuseShipUserWithoutVessel();
+  $ship_id=$this->isPinnedToVessel() ? auth()->user()->role->vessel_id : $req->ship_id;
   $cat_id=$req->cat_id;
   $dateBetween=null;
   $category=null;
@@ -1953,16 +1992,16 @@ public function rcvReqForAll(Request $request){
 }
 public function searchSurvey(Request $r)
 {
-  $this->authorizeFleetRecords();
+  $this->refuseShipUserWithoutVessel();
 
   // A vessel manager's own vessel_id always wins over whatever was posted -
   // they only ever have one vessel to search within anyway.
-  $shipId = $this->isVesselRecordsManager() ? auth()->user()->role->vessel_id : $r->ship_id;
+  $shipId = $this->isPinnedToVessel() ? auth()->user()->role->vessel_id : $r->ship_id;
 
   $vessel_surveys=VesselSurvey::orderBy('created_at','desc')->where('status',true)->where('vessel_id',$shipId)->get();
  $surveys=Survey::orderBy('created_at','desc')->where('status',true)->get();
 
- if ($this->isVesselRecordsManager()) {
+ if ($this->isPinnedToVessel()) {
    return view('layouts.survey', [
      'vessel_surveys' => $vessel_surveys, 'surveys' => $surveys,
      'vessels' => null, 'lockedVessel' => auth()->user()->role->vessel,
@@ -1974,14 +2013,14 @@ public function searchSurvey(Request $r)
 }
 public function searchCertificate(Request $r)
 {
-  $this->authorizeFleetRecords();
+  $this->refuseShipUserWithoutVessel();
 
-  $shipId = $this->isVesselRecordsManager() ? auth()->user()->role->vessel_id : $r->ship_id;
+  $shipId = $this->isPinnedToVessel() ? auth()->user()->role->vessel_id : $r->ship_id;
 
   $vessel_certificates=VesselCertificate::with('category')->orderBy('created_at','desc')->where('status',true)->where('vessel_id',$shipId)->get();
  $categories=CertificateCategory::where('status',true)->orderBy('name')->get();
 
- if ($this->isVesselRecordsManager()) {
+ if ($this->isPinnedToVessel()) {
    return view('layouts.certificate', [
      'vessel_certificates' => $vessel_certificates, 'categories' => $categories,
      'vessels' => null, 'lockedVessel' => auth()->user()->role->vessel,

@@ -29,17 +29,31 @@ class RoleDefinition extends Model
 
     protected $casts = ['is_builtin' => 'boolean', 'is_active' => 'boolean', 'permissions' => 'array'];
 
-    /** Adds any built-in role that is missing. An existing one is left as it is. */
-    public static function installBuiltIns(): void
+    /** @return array<string, self> the built-in roles as first installed, not saved */
+    public static function builtIns(): array
     {
+        $roles = [];
         foreach (self::BUILT_IN_NAMES as $code => $name) {
-            self::firstOrCreate(['code' => $code], [
+            $roles[$code] = new self([
+                'code' => $code,
                 'name' => $name,
                 'department' => Role::TYPE_BY_ROLE[$code],
                 'is_builtin' => true,
                 'is_active' => true,
                 'permissions' => PermissionCatalog::defaultsFor($code),
             ]);
+        }
+
+        return $roles;
+    }
+
+    /** Adds any built-in role that is missing. An existing one is left as it is. */
+    public static function installBuiltIns(): void
+    {
+        foreach (self::builtIns() as $code => $role) {
+            if (! self::where('code', $code)->exists()) {
+                $role->save();
+            }
         }
     }
 

@@ -6,32 +6,25 @@ use App\Vessel;
 use Illuminate\Http\Request;
 
 /**
- * Who can see and change what in the PMS module. This app has no role
- * middleware, so - like every other module - it's enforced in the
- * controllers, from these few rules:
+ * Who can see and change what in the PMS module. Which roles may view, edit,
+ * delete, approve and maintain the lists are the pms.* permissions
+ * (App\Support\PermissionCatalog); this adds the rules about vessels:
  *
- *  - Master data (ranks, locations, categories, job types, conditions,
- *    manufacturers) is fleet-wide reference data: super-admin maintains it.
- *  - A vessel's component tree and running hours belong to that vessel:
- *    its Master and officers maintain their own and can't see anyone
- *    else's. Every ship role on board can at least view it.
- *  - Shore (GM/SRD officers, the superintendents) can look at any vessel's
- *    tree read-only; super-admin can also edit any vessel's.
+ *  - A vessel's component tree and running hours belong to that vessel: its
+ *    crew maintain their own and can't see anyone else's.
+ *  - Office roles work on any vessel, but a vessel that runs its own server
+ *    is read-only to them apart from approving jobs.
  */
 trait PmsAccess
 {
-    /** Ship roles that maintain their own vessel's PMS data. */
-    protected static array $pmsShipEditors = ['master', 'chief-engineer', 'chief-officer', 'second-engineer'];
-
-    /** Shore roles that can view any vessel's PMS data. */
-    protected static array $pmsFleetViewers = [
-        'super-admin', 'gm-srd', 'dgm-srd', 'agm-srd', 'am-srd', 'superintendent-srd',
-        'technical-superintendent', 'marine-superintendent',
-    ];
-
     protected function pmsRole(): ?string
     {
         return auth()->user()->role->role ?? null;
+    }
+
+    protected function pmsAllows(string $permission): bool
+    {
+        return app(\App\Support\Access::class)->allows($permission);
     }
 
     protected function pmsIsShip(): bool
@@ -41,18 +34,18 @@ trait PmsAccess
 
     protected function canManagePmsMasterData(): bool
     {
-        return $this->pmsRole() === 'super-admin';
+        return $this->pmsAllows('pms.lists');
     }
 
     protected function authorizePmsMasterData(): void
     {
-        abort_unless($this->canManagePmsMasterData(), 403, 'Only super-admin maintains PMS master data.');
+        abort_unless($this->canManagePmsMasterData(), 403, 'Your role cannot change the PMS lists.');
     }
 
     protected function authorizePmsView(): void
     {
         abort_unless(
-            $this->pmsIsShip() || in_array($this->pmsRole(), self::$pmsFleetViewers, true),
+            $this->pmsAllows('pms.view'),
             403,
             'You do not have access to the PMS module.'
         );
@@ -61,7 +54,18 @@ trait PmsAccess
     /** Can the current user change this vessel's components and readings? */
     protected function canEditPmsVessel(int $vesselId): bool
     {
-        if ($this->pmsRole() === 'super-admin') {
+        return $this->pmsAllows('pms.edit') && $this->ownsPmsRecordsOf($vesselId);
+    }
+
+    protected function authorizePmsDelete(int $vesselId): void
+    {
+        abort_unless($this->pmsAllows('pms.delete') && $this->ownsPmsRecordsOf($vesselId), 403, 'You cannot delete this vessel\'s PMS records.');
+    }
+
+    /** Whether this vessel's records are kept where the current user is working. */
+    private function ownsPmsRecordsOf(int $vesselId): bool
+    {
+        if (! $this->pmsIsShip()) {
             // Once a vessel runs its own server, its PMS records are kept on
             // board; the office copy is read-only apart from approving jobs
             // (roadmap Q2). Edits here would never reach the vessel.
@@ -72,9 +76,7 @@ trait PmsAccess
                 && $mode->vesselIsOfflineEnabled($vesselId));
         }
 
-        return $this->pmsIsShip()
-            && in_array($this->pmsRole(), self::$pmsShipEditors, true)
-            && (int) auth()->user()->role->vessel_id === $vesselId;
+        return (int) auth()->user()->role->vessel_id === $vesselId;
     }
 
     protected function authorizePmsEdit(int $vesselId): void
@@ -93,10 +95,10 @@ trait PmsAccess
             && (int) auth()->user()->role->vessel_id === $vesselId;
     }
 
-    /** Approving a completed job is an office sign-off: shore PMS roles only, never the ship that did the work. */
+    /** Approving a completed job is an office sign-off: never the ship that did the work. */
     protected function canApprovePmsJobs(): bool
     {
-        return ! $this->pmsIsShip() && in_array($this->pmsRole(), self::$pmsFleetViewers, true);
+        return ! $this->pmsIsShip() && $this->pmsAllows('pms.approve');
     }
 
     /**

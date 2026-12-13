@@ -1,7 +1,8 @@
 # Dynamic roles and permissions: list for review
 
-Written 2026-12-13 for the project owner. Step 1 (tables and Roles page) was built on 2026-12-13. Steps 2 and 3 are not
-built, so **what is saved on the Roles page does not change any access yet**.
+Written 2026-12-13 for the project owner. Steps 1 (tables and Roles page) and 2
+(menus, pages and the user form) were built on 2026-12-13, so **what is saved on
+the Roles page now takes effect**. Step 3 (sending roles to ships) is not built.
 The security gap in section 5 was fixed on 2026-12-13.
 The "today" columns were read from the code on `feature/offline-sync`.
 
@@ -151,7 +152,23 @@ but a direct request to the address was accepted. The server now checks:
 
 The vessel and trash pages show only the buttons the role may use.
 
+Step 2 also closed these, so that the server matches the list in section 3:
+
+| Page | Before | Now |
+|---|---|---|
+| Users list, correcting a name or email | Any office user, by its address | SA, GM |
+| A super admin's account | Any office user, by its address | SA only |
+| Vessels list and vessel details | Ship users too, by address | All office |
+| Requisition categories | Ship users too, by address | All office |
+| Service requisitions | SSM and TS/MS too, by address | SA, GM, SRD officers, Ship |
+| Old requisition search (`/search/order`) | Ship users could search every vessel | Ship users: own vessel only |
+
 ## 6. Offline vessels
+
+Until step 3 is built, a vessel with its own server keeps the default access of
+the built-in roles, whatever is changed in the office. The user form refuses to
+give its crew a new role.
+
 
 - Roles and permissions are changed in the office only, and sent down to ships.
 - A change reaches a ship at its next sync. Until then the ship uses the old
@@ -164,8 +181,8 @@ The vessel and trash pages show only the buttons the role may use.
 | Step | Work | Rough estimate |
 |---|---|---|
 | 1 (built) | New tables, built-in roles loaded with today's access, Roles page | 3 to 5 days |
-| 2 | Menu and server checks on every page | 5 to 8 days |
-| 3 | Buttons, sync to ships, before-and-after test of all 17 roles | 4 to 6 days |
+| 2 (built) | Menu, buttons and server checks on every page; new roles in the user form | 5 to 8 days |
+| 3 | Sync to ships | 4 to 6 days, less the buttons and role comparison done in step 2 |
 | Later | "Acts as" for approvals | 3 to 5 days |
 
 All storage is in new tables. No existing migration is changed.
@@ -180,3 +197,16 @@ How step 1 is stored:
 - The old `roles` table (one row per user) is unchanged. `role_definitions.code`
   is the value it stores.
 - Custom roles are switched off, not deleted, and only when no user has them.
+
+How step 2 works:
+
+- `app/Support/Access.php` turns a user's role into permissions, once per
+  request. Routes check it through `permission:` in `routes/web.php`, and views
+  through `@permitted`. A test fails if a new route has no rule.
+- If the new tables are missing, built-in roles keep their default access and
+  any other role gets none.
+- A new role lands on a page of links to what it may open. Its requisition lists
+  are view only: the whole fleet for an office role, its own vessel for a ship
+  role.
+- Two things stay tied to built-in roles: the approval workflow, and the Master
+  editing a stock figure directly in Browse Catalog.

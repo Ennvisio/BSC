@@ -15,8 +15,8 @@ use Illuminate\Validation\ValidationException;
  * The Roles page: create a role, choose what it may open, switch it off.
  * Super admin only, by the routes' `role:super-admin` middleware.
  *
- * Step 1 of docs/role-permissions-proposal.md: what is saved here is not yet
- * read by the menus or the pages.
+ * What is saved here is read by App\Support\Access on every request. It is
+ * not sent to vessel servers yet (step 3 of docs/role-permissions-proposal.md).
  */
 class RoleDefinitionController extends Controller
 {

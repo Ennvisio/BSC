@@ -30,7 +30,6 @@
     </div>
     <nav aria-label="PMS" class="pms-nav">
       @php
-        $pmsRole = auth()->user()->role->role ?? null;
         $pmsTabs = [
           ['route' => 'pms.dashboard', 'is' => 'pms.dashboard', 'label' => 'Dashboard'],
           ['route' => 'pms.jobs.index', 'is' => 'pms.jobs.*', 'label' => 'Jobs'],
@@ -39,7 +38,7 @@
           ['route' => 'pms.parts.index', 'is' => 'pms.parts.*', 'label' => 'Required Parts'],
           ['route' => 'pms.reports.index', 'is' => 'pms.reports.*', 'label' => 'Reports'],
         ];
-        if ($pmsRole === 'super-admin') {
+        if (app(\App\Support\Access::class)->allows('pms.lists')) {
           $pmsTabs[] = ['route' => 'pms.master.index', 'params' => 'locations', 'is' => 'pms.master.*', 'label' => 'Master Data'];
         }
       @endphp

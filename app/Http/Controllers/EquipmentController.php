@@ -30,10 +30,10 @@ class EquipmentController extends Controller
     {
         $this->authorizeManager();
 
-        // Super-admin picks a vessel (the first one until they choose);
+        // An office role picks a vessel (the first one until they choose);
         // everyone else is locked to their own.
         $vessels = null;
-        if ($this->isSuperAdmin()) {
+        if ($this->isOffice()) {
             $vessels = Vessel::where('status', true)->orderBy('name')->get();
             if (! $request->filled('vessel_id') && $vessels->isNotEmpty()) {
                 $request->merge(['vessel_id' => $vessels->first()->id]);
@@ -171,7 +171,7 @@ class EquipmentController extends Controller
             $message .= ' First error: '.($import->errors[0] ?? '');
         }
 
-        return redirect()->route('equipment.index', $this->isSuperAdmin() ? ['vessel_id' => $vesselId] : [])->with('message', $message);
+        return redirect()->route('equipment.index', $this->isOffice() ? ['vessel_id' => $vesselId] : [])->with('message', $message);
     }
 
     /**
@@ -197,18 +197,19 @@ class EquipmentController extends Controller
         }
     }
 
-    private function isSuperAdmin(): bool
+    /** Office roles choose a vessel; ship roles only ever have their own. */
+    private function isOffice(): bool
     {
-        return (auth()->user()->role->role ?? null) === 'super-admin';
+        return (auth()->user()->role->user_type ?? null) !== 'ship';
     }
 
     /**
      * Which vessel this request is about: a ship-level user's own, always;
-     * super-admin's is the one they chose (vessel_id), which has to exist.
+     * an office user's is the one they chose (vessel_id), which has to exist.
      */
     private function vesselId(Request $request): int
     {
-        if ($this->isSuperAdmin()) {
+        if ($this->isOffice()) {
             $id = (int) $request->input('vessel_id');
             abort_unless($id > 0 && Vessel::whereKey($id)->exists(), 422, 'Choose a vessel first.');
 
@@ -218,16 +219,9 @@ class EquipmentController extends Controller
         return (int) auth()->user()->role->vessel_id;
     }
 
-    private function isManager(): bool
-    {
-        // Any ship-level role with a vessel (Master, Chief Engineer, Chief
-        // Officer, Second Engineer, Operator) - always scoped to their own vessel.
-        return (auth()->user()->role->user_type ?? null) === 'ship'
-            && ! empty(auth()->user()->role->vessel_id);
-    }
-
+    /** Which roles may open the list is the routes' `permission:` rule. */
     private function authorizeManager(): void
     {
-        abort_unless($this->isSuperAdmin() || $this->isManager(), 403, 'Only super-admin or a vessel\'s own crew can maintain an equipment list.');
+        abort_if(! $this->isOffice() && empty(auth()->user()->role->vessel_id), 403, 'This account has no vessel.');
     }
 }

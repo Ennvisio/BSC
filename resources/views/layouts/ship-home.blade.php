@@ -147,6 +147,7 @@
 			</div>
 		</a>
 	</div>
+	@permitted('stock.view')
 	<div class="col-6 col-md-4 mb-3">
 		<a href="{{url('/catalog/browse')}}" class="text-decoration-none">
 			<div class="srd-stat-card">
@@ -158,6 +159,7 @@
 			</div>
 		</a>
 	</div>
+	@endpermitted
 </div>
 @endisset
 

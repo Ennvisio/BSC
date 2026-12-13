@@ -162,7 +162,7 @@ class PmsComponentController extends Controller
 
     public function destroy(PmsComponent $component)
     {
-        $this->authorizePmsEdit($component->vessel_id);
+        $this->authorizePmsDelete($component->vessel_id);
 
         if ($component->children()->exists()) {
             return response()->json([

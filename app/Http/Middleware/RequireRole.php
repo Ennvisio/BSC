@@ -26,6 +26,11 @@ class RequireRole
             return $next($request);
         }
 
+        return self::refuse($request);
+    }
+
+    public static function refuse(Request $request): Response
+    {
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json(['message' => self::MESSAGE], 403);
         }

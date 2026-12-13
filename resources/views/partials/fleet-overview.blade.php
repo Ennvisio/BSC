@@ -2,9 +2,7 @@
      overview every shore SRD/SSM dashboard shows: home.blade.php (GM (SRD),
      the superintendents, super-admin) and layouts/order.blade.php (SSM roles
      and GM (SRD)'s delegates). Expects $vessels, $surveys and
-     $certificateReport (HomeController::fleetOverviewData()), plus:
-       $fleetRecordsLinks      - whether Certificates/Surveys link to their
-                                 pages (only fleet records admins may open them)
+     $certificateReport (HomeController::fleetOverviewData()), plus the optional:
        $fleetRequisitionTotals - adds fleet-wide Delivered/Received cards
      The expand/zoom script is partials.fleet-overview-scripts. --}}
 <div class="col-lg-12">
@@ -12,10 +10,9 @@
 </div>
 <div class="col-lg-12">
     <div class="row">
+        @permitted('certificates.view')
         <div class="col-6 col-md-3 mb-3">
-            @if(!empty($fleetRecordsLinks))
             <a href="{{url('/home/certificate')}}" class="text-decoration-none">
-            @endif
                 <div class="srd-stat-card">
                     <div class="srd-stat-icon is-indigo"><i class="fas fa-certificate"></i></div>
                     <div class="srd-stat-body">
@@ -23,14 +20,12 @@
                         <div class="srd-stat-value"><span class="count">{{\App\Support\NavCounts::get('certificates')}}</span></div>
                     </div>
                 </div>
-            @if(!empty($fleetRecordsLinks))
             </a>
-            @endif
         </div>
+        @endpermitted
+        @permitted('surveys.view')
         <div class="col-6 col-md-3 mb-3">
-            @if(!empty($fleetRecordsLinks))
             <a href="{{url('/home/survey')}}" class="text-decoration-none">
-            @endif
                 <div class="srd-stat-card">
                     <div class="srd-stat-icon is-blue"><i class="fas fa-clipboard"></i></div>
                     <div class="srd-stat-body">
@@ -38,10 +33,10 @@
                         <div class="srd-stat-value"><span class="count">{{\App\Support\NavCounts::get('surveys')}}</span></div>
                     </div>
                 </div>
-            @if(!empty($fleetRecordsLinks))
             </a>
-            @endif
         </div>
+        @endpermitted
+        @permitted('vessels.view')
         <div class="col-6 col-md-3 mb-3">
             <a href="{{url('/home/vessel')}}" class="text-decoration-none">
                 <div class="srd-stat-card">
@@ -53,6 +48,7 @@
                 </div>
             </a>
         </div>
+        @endpermitted
         <div class="col-6 col-md-3 mb-3">
             <a href="{{url('/home/item')}}" class="text-decoration-none">
                 <div class="srd-stat-card">
@@ -103,6 +99,7 @@
         @endif
     </div>
 </div>
+@permitted('certificates.view')
 <div class="col-lg-12 col-md-12">
     <div class="card">
         <div class="card-header pv-card-hader st-1">
@@ -230,7 +227,9 @@
         </div>
     </div>
 </div>
+@endpermitted
 
+@permitted('surveys.view')
 <div class="col-lg-12 col-md-12">
     <div class="card">
         <div class="card-header pv-card-hader st-1">
@@ -335,6 +334,8 @@
         </div>
     </div>
 </div>
+@endpermitted
+
 <!-- Modal -->
 <div class="modal fade bd-example-modal-lg" id="summary-table-modal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
