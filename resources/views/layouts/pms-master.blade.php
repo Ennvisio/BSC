@@ -23,12 +23,17 @@
 			<p class="pms-note">{{ $def['note'] }}</p>
 			@endif
 
-			<table id="pms-master-table" class="table table-bordered dt-responsive" style="width:100%;">
+			{{-- Phones: each row is a card (srd-cards, css/srd-theme.css) with the
+				 name as its heading and Edit/Delete as a full-width button row, so
+				 the Action column no longer runs past the card. The scroll box
+				 covers widths in between. --}}
+			<div class="table-responsive">
+			<table id="pms-master-table" class="table table-bordered dt-responsive srd-cards" style="width:100%;">
 				<thead>
 					<tr>
-						<th>#</th>
+						<th data-card="hide">#</th>
 						@foreach($def['fields'] as $name => $field)
-						<th>{{ $field['label'] }}</th>
+						<th @if($name === 'name') data-card="title" @endif>{{ $field['label'] }}</th>
 						@endforeach
 						@if(isset($def['usage']))
 						<th>Components</th>
@@ -62,6 +67,7 @@
 					@endforeach
 				</tbody>
 			</table>
+			</div>
 		</div>
 	</div>
 </div>

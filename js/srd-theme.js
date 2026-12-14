@@ -72,8 +72,45 @@ function srdCardLabels(table) {
       var role = th.getAttribute('data-card') || ($(th).hasClass('action') ? 'actions' : '');
       if (role) $(this).addClass('srd-card-' + role);
     });
+    // marks cards that open a page on tap (pointer, arrow, press feedback)
+    $(this).toggleClass('srd-card-link', !!srdCardHref(this));
   });
 }
+
+/* -------------------------------------------------------------------------
+   Phone cards: tapping anywhere on a card opens the record's own page. The
+   page is the row's a[data-card-link] if it has one, else the link in the
+   title cell, else the first other link outside the button row. Rows with
+   none (lists that only edit in a pop-up) are left alone. Taps on a link,
+   button or form field inside the card still do their own thing.
+   ------------------------------------------------------------------------- */
+var srdPhone = window.matchMedia('(max-width: 575.98px)');
+
+function srdCardHref(tr) {
+  var $tr = $(tr);
+  var picks = [
+    $tr.find('a[data-card-link]'),
+    $tr.children('td.srd-card-title').find('a[href]'),
+    $tr.children('td').not('.srd-card-actions, .srd-card-hide').find('a[href]')
+  ];
+  for (var i = 0; i < picks.length; i++) {
+    var a = picks[i].filter(function () {
+      var h = this.getAttribute('href') || '';
+      return h !== '' && h.charAt(0) !== '#' && h.indexOf('javascript:') !== 0;
+    }).get(0);
+    if (a) return a.href;
+  }
+  return null;
+}
+
+$(document).on('click', 'table.srd-cards > tbody > tr', function (e) {
+  if (!srdPhone.matches) return;
+  if ($(e.target).closest('a, button, input, select, textarea, label, .srd-card-actions, .dropdown-menu').length) return;
+  var href = srdCardHref(this);
+  if (!href) return;
+  if (e.metaKey || e.ctrlKey) { window.open(href, '_blank'); return; }
+  window.location.href = href;
+});
 
 // Registered straight away (not on ready) so it also catches the first draw
 // of tables a page sets up in its own scripts. DataTables' events bubble.

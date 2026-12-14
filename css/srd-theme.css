@@ -415,6 +415,13 @@ body.srd{ display:block; }
     font-size:15px; font-weight:600;
   }
   table.srd-cards tbody td.srd-card-hide{ display:none; }
+  /* cards that open the record's page on tap (srdCardHref in srd-theme.js) */
+  table.srd-cards tbody tr.srd-card-link{ cursor:pointer; position:relative; padding-right:34px; }
+  table.srd-cards tbody tr.srd-card-link::after{
+    content:"\f054"; font-family:"Font Awesome 5 Free"; font-weight:900; font-size:12px;
+    position:absolute; right:14px; top:16px; color:var(--srd-muted);
+  }
+  table.srd-cards tbody tr.srd-card-link:active{ background:#f4f6f6 !important; }
   table.srd-cards tbody td.srd-card-actions{
     order:99; display:flex; flex-wrap:wrap; gap:8px;
     padding:10px 0 0 !important; margin-top:6px;
