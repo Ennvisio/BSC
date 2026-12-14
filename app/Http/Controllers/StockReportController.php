@@ -8,6 +8,7 @@ use App\Item;
 use App\ItemGroup;
 use App\PmsUsedPart;
 use App\StockMovement;
+use App\Support\Access;
 use App\Support\InventoryGate;
 use App\Vessel;
 use App\VesselItem;
@@ -20,19 +21,13 @@ use Maatwebsite\Excel\Facades\Excel;
  * Read-only stock (ROB) reporting, as opposed to StockController which
  * MAINTAINS a vessel's figures.
  *
- * Master/Chief Engineer see only their own vessel - the same "it's their
- * store, not shore's" reasoning StockController itself is built on. GM (SRD),
- * the four SRD delegates GM can hand a requisition to (DGM/AGM/AM/
- * Superintendent), and every SSM role see any vessel, since all of them act
- * on requisitions fleet-wide and need to see what a vessel actually holds
- * before approving or sourcing against it. super-admin is included for the
- * same reason it sits on every other fleet-wide screen (Browse Catalog,
- * Certificates, Vessels) - it is the one role assumed to see everything.
+ * A ship role sees only its own vessel - the same "it's their store, not
+ * shore's" reasoning StockController itself is built on. An office role sees
+ * any vessel. Which roles may open it is the stock.report permission, and
+ * stock.view for Current Stock.
  */
 class StockReportController extends Controller
 {
-    private const OWN_VESSEL_ROLES = ['master', 'chief-engineer'];
-
     private InventoryGate $gate;
 
     public function __construct(InventoryGate $gate)
@@ -543,7 +538,8 @@ class StockReportController extends Controller
      */
     public function groups(Request $request)
     {
-        $this->authorizeViewer();
+        // Shared by Stock Report and Current Stock, so either permission will do.
+        abort_unless(app(Access::class)->allows('stock.report', 'stock.view'), 403, 'You are not authorised to view stock reports.');
 
         $vesselId = $this->resolveVesselId($request);
         $categoryId = (int) $request->query('category_id');
@@ -671,15 +667,13 @@ class StockReportController extends Controller
 
     private function isFleetWide(): bool
     {
-        return in_array(auth()->user()->role->role ?? null, InventoryGate::FLEET_WIDE_ROLES, true);
+        return $this->gate->isFleetWide();
     }
 
     private function authorizeViewer(): void
     {
-        $role = auth()->user()->role->role ?? null;
-
         abort_unless(
-            in_array($role, InventoryGate::FLEET_WIDE_ROLES, true) || in_array($role, self::OWN_VESSEL_ROLES, true),
+            app(Access::class)->allows('stock.report'),
             403,
             'You are not authorised to view stock reports.'
         );

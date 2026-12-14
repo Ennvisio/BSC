@@ -2,13 +2,16 @@
 @section('main-content')
 <div class="col-lg-6 col-xl-12">
   <div class="card">
+    @php($access = app(\App\Support\Access::class))
     <div class="card-header pv-card-hader">
       <strong class="pptitle">Vessel Lists</strong>
 
       <div class="right-buttons">  
 
+        @if($access->allows('vessels.edit'))
         <a  class="btn btn-primary" href="{{url('/vessel/add')}}"> <i class="fas fa-plus-square"></i> Add New Vessel 
         </a>
+        @endif
 
         <button class="btn btn-info btn-bvprint" onClick="print_this();"><i class="fa fa-print"></i>  Print</button>
       </div>
@@ -16,10 +19,10 @@
     <!-- ./pv-card-hader -->
     <!-- card-body -->
     <div class="card-body">
-      <table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+      <table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
         <thead>
-          <th>#</th>
-          <th>Name</th>
+          <th data-card="hide">#</th>
+          <th data-card="title">Name</th>
           <th>Owner</th>
           <th>Manager</th>
           <th>Master</th>
@@ -66,13 +69,16 @@
             <td class="action">
 
               <a title="view this vessel" class="btn btn-info view-vessel" data-toggle="tooltip" data-placement="top" href="{{url('/vessel-view/'.$vessel->id)}}" data-toggle="tooltip" data-placement="top"> <i class="fas fa-eye"></i></a>
+              @if($access->allows('vessels.edit'))
               <a  title="edit this vessel" class="btn btn-info edit-vessel" data-toggle="tooltip" data-placement="top" href="{{url('/vessel-edit/'.$vessel->id)}}"> <i class="fas fa-edit"></i> </a>
+              @endif
 
           <!--     @if(empty($vessel->vesselFrameworkAndDetail) && empty($vessel->vesselDimension) && empty($vessel->vesselEngine) && empty($vessel->vesselBoiler) && empty($vessel->vesselDetail))
 
             @endif -->
               <!--
                 <a title="add detail of this vessel" class="btn btn-primary add-vessel-detail" data-toggle="tooltip" data-placement="top" href="{{url('/vessel-detail-add/'.$vessel->id)}}" > <i class="fas fa-plus"></i> </a>  -->
+                @if($access->allows('vessels.delete'))
                 @if($vessel->status)
                 <button title="deactivate this vessel - it will stop appearing in reports and vessel selection" class="btn btn-danger toggle-vessel-status" data-id="{{$vessel->id}}" data-active="0" data-toggle="tooltip" data-placement="top">
                   <i class="fas fa-ban"></i>
@@ -81,6 +87,7 @@
                 <button title="activate this vessel - it will appear again in reports and vessel selection" class="btn btn-success toggle-vessel-status" data-id="{{$vessel->id}}" data-active="1" data-toggle="tooltip" data-placement="top">
                   <i class="fas fa-check"></i>
                 </button>
+                @endif
                 @endif
               </td>
             </tr>

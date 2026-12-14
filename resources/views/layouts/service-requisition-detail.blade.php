@@ -366,7 +366,7 @@
 						<div class="od-rejected-by">
 							{{ $requisition->rejectedBy->name ?? 'Unknown user' }}
 							@if($requisition->rejected_by_role)
-							<span class="role">{{ str_replace('-', ' ', $requisition->rejected_by_role) }}</span>
+							<span class="role">{{ app(\App\Support\RequisitionRaiser::class)->label($requisition->rejected_by_role) }}</span>
 							@endif
 							@if($requisition->rejected_at)
 							&middot; {{ $requisition->rejected_at->format('d M Y, h:i A') }}
@@ -632,9 +632,7 @@
 										@if($step->attachments->isNotEmpty())
 										<div class="t-docs">
 											@foreach($step->attachments as $doc)
-											<a href="{{ url('/attachments/'.$doc->id.'/view') }}" target="_blank" rel="noopener" class="t-doc">
-												<i class="fas fa-paperclip"></i> {{ $doc->title }}
-											</a>
+											@include('partials.procurement-doc-link', ['doc' => $doc])
 											@endforeach
 										</div>
 										@endif
@@ -755,7 +753,14 @@ $(function () {
 	$('#sr-delegate').on('click', function () {
 		var assignee = $('#sr-assignee').val();
 		if (!assignee) { swal('Choose a reviewer', 'Pick who should review this first.', 'warning'); return; }
-		post('{{ route("service-requisition.delegate") }}', { id: $(this).data('id'), assigned_to: assignee });
+		var id = $(this).data('id');
+		swal({
+			title: 'Delegate this requisition?',
+			text: 'It will go to ' + $.trim($('#sr-assignee option:selected').text()) + ', who takes it through to Delivery.',
+			type: 'question', showCancelButton: true, confirmButtonText: 'Yes, delegate it',
+		}).then(function (r) {
+			if (r === true || (r && r.value)) { post('{{ route("service-requisition.delegate") }}', { id: id, assigned_to: assignee }); }
+		});
 	});
 
 	$('#sr-reject').on('click', function () {

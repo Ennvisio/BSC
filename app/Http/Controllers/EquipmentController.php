@@ -30,10 +30,10 @@ class EquipmentController extends Controller
     {
         $this->authorizeManager();
 
-        // Super-admin picks a vessel (the first one until they choose);
+        // An office role picks a vessel (the first one until they choose);
         // everyone else is locked to their own.
         $vessels = null;
-        if ($this->isSuperAdmin()) {
+        if ($this->isOffice()) {
             $vessels = Vessel::where('status', true)->orderBy('name')->get();
             if (! $request->filled('vessel_id') && $vessels->isNotEmpty()) {
                 $request->merge(['vessel_id' => $vessels->first()->id]);
@@ -42,13 +42,14 @@ class EquipmentController extends Controller
 
         $vesselId = $this->vesselId($request);
         $vessel = Vessel::find($vesselId);
+        $locked = $this->lockedForOffice($vesselId);
 
         $equipment = VesselEquipment::where('vessel_id', $vesselId)
             ->where('status', true)
             ->orderBy('name')
             ->get();
 
-        return view('layouts.equipment', compact('equipment', 'vessel', 'vessels'));
+        return view('layouts.equipment', compact('equipment', 'vessel', 'vessels', 'locked'));
     }
 
     /** Manual add of one row. */
@@ -62,6 +63,7 @@ class EquipmentController extends Controller
         ]);
 
         $vesselId = $this->vesselId($request);
+        $this->refuseIfLocked($vesselId);
 
         $exists = VesselEquipment::where('vessel_id', $vesselId)
             ->where('name', trim($request->name))
@@ -93,6 +95,7 @@ class EquipmentController extends Controller
         ]);
 
         $vesselId = $this->vesselId($request);
+        $this->refuseIfLocked($vesselId);
         $equipment = VesselEquipment::where('id', $request->id)->where('vessel_id', $vesselId)->firstOrFail();
 
         $duplicate = VesselEquipment::where('vessel_id', $vesselId)
@@ -118,6 +121,7 @@ class EquipmentController extends Controller
         $this->authorizeManager();
 
         $vesselId = $this->vesselId($request);
+        $this->refuseIfLocked($vesselId);
         $equipment = VesselEquipment::where('id', $request->id)->where('vessel_id', $vesselId)->first();
 
         if (! $equipment) {
@@ -154,6 +158,7 @@ class EquipmentController extends Controller
         ]);
 
         $vesselId = $this->vesselId($request);
+        $this->refuseIfLocked($vesselId);
         $import = new VesselEquipmentImport($vesselId, auth()->id());
 
         Excel::import($import, $request->file('equipment_file'));
@@ -166,21 +171,45 @@ class EquipmentController extends Controller
             $message .= ' First error: '.($import->errors[0] ?? '');
         }
 
-        return redirect()->route('equipment.index', $this->isSuperAdmin() ? ['vessel_id' => $vesselId] : [])->with('message', $message);
+        return redirect()->route('equipment.index', $this->isOffice() ? ['vessel_id' => $vesselId] : [])->with('message', $message);
     }
 
-    private function isSuperAdmin(): bool
+    /**
+     * PD-06 (approved 2026-11-23, option 1): once a vessel runs its own
+     * server, its equipment list is kept on board. The office copy is
+     * read-only, as PMS already is (PmsAccess::canEditPmsVessel); an edit
+     * here would never reach the vessel. Ship users of that vessel are
+     * already refused every write on the cloud (EnforceAppMode).
+     */
+    private function lockedForOffice(int $vesselId): bool
     {
-        return (auth()->user()->role->role ?? null) === 'super-admin';
+        $mode = app(\App\Support\AppMode::class);
+
+        return $mode->isCloud()
+            && config('navisuite.cloud.lock_offline_vessels', true)
+            && $mode->vesselIsOfflineEnabled($vesselId);
+    }
+
+    private function refuseIfLocked(int $vesselId): void
+    {
+        if ($this->lockedForOffice($vesselId)) {
+            abort(403, 'This vessel uses its own onboard NaviSuite server, so its equipment list is changed there. The office copy is read-only.');
+        }
+    }
+
+    /** Office roles choose a vessel; ship roles only ever have their own. */
+    private function isOffice(): bool
+    {
+        return (auth()->user()->role->user_type ?? null) !== 'ship';
     }
 
     /**
      * Which vessel this request is about: a ship-level user's own, always;
-     * super-admin's is the one they chose (vessel_id), which has to exist.
+     * an office user's is the one they chose (vessel_id), which has to exist.
      */
     private function vesselId(Request $request): int
     {
-        if ($this->isSuperAdmin()) {
+        if ($this->isOffice()) {
             $id = (int) $request->input('vessel_id');
             abort_unless($id > 0 && Vessel::whereKey($id)->exists(), 422, 'Choose a vessel first.');
 
@@ -190,16 +219,9 @@ class EquipmentController extends Controller
         return (int) auth()->user()->role->vessel_id;
     }
 
-    private function isManager(): bool
-    {
-        // Any ship-level role with a vessel (Master, Chief Engineer, Chief
-        // Officer, Second Engineer, Operator) - always scoped to their own vessel.
-        return (auth()->user()->role->user_type ?? null) === 'ship'
-            && ! empty(auth()->user()->role->vessel_id);
-    }
-
+    /** Which roles may open the list is the routes' `permission:` rule. */
     private function authorizeManager(): void
     {
-        abort_unless($this->isSuperAdmin() || $this->isManager(), 403, 'Only super-admin or a vessel\'s own crew can maintain an equipment list.');
+        abort_if(! $this->isOffice() && empty(auth()->user()->role->vessel_id), 403, 'This account has no vessel.');
     }
 }

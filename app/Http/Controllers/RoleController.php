@@ -217,7 +217,9 @@ class RoleController extends Controller
 
 		if ($role === 'chief-engineer') {
 			// The engine room's - what they approve and forward.
-			return $query->where('created_by_role', 'second-engineer');
+			// A new role raising for Engine signs in the same column.
+			return $query->where(fn ($q) => $q->where('created_by_role', 'second-engineer')
+				->orWhereHas('orderApproval', fn ($a) => $a->whereNotNull('second_eng_app')));
 		}
 
 		// Master: the whole vessel.
@@ -278,7 +280,7 @@ class RoleController extends Controller
 			return view('layouts.ship-home', compact('orders', 'drafts', 'listTitle') + $this->listViewData());
 		}
 
-		$shipRoles = array_keys(array_filter(Role::TYPE_BY_ROLE, fn ($type) => $type === 'ship'));
+		$shipRoles = app(\App\Support\RequisitionRaiser::class)->shipRoles();
 
 		$items = Item::orderBy('created_at', 'desc')->where('status', true)->get();
 		$categories = Category::orderBy('created_at', 'desc')->where('status', true)->get();
@@ -577,6 +579,10 @@ class RoleController extends Controller
 							});
 					})
 					->orderBy('updated_at', 'desc'));
+			} else {
+				// No queue of its own (super-admin, or a role made on the Roles
+				// page): the fleet-wide list is the one that answers "pending".
+				return redirect()->route('get.all.order', ['status' => 'pending']);
 			}
 			return view('layouts.order', compact('orders', 'items', 'categories', 'vessels') + $this->listViewData());
 		}
@@ -726,6 +732,9 @@ class RoleController extends Controller
 					$q->where('marine_superintendent_app', '!=', null);
 				})
 				->orderBy('updated_at', 'desc'));
+		} else {
+			// No queue of its own, as in pendingRequisition().
+			return redirect()->route('get.all.order');
 		}
 		// Ship users returned above; everything reaching here is shore side.
 		return view('layouts.order', compact('orders', 'items', 'categories', 'vessels') + $this->listViewData());
@@ -1092,7 +1101,9 @@ class RoleController extends Controller
 			? "Requested Requisition already approved!"
 			: ($isSrdDelegate
 				? 'Reviewed and sent to GM (SRD) for approval.'
-				: "Requested Requisition has been approved successfully!");
+				: (in_array(auth()->user()->role->role, ['agm-ssm', 'am-ssm', 'superintendent-ssm'], true)
+				? 'Delivery confirmed. It now waits for the '.$order->receiptConfirmerLabel().' to confirm receipt.'
+				: "Requested Requisition has been approved successfully!"));
 
 		// Everyone who takes a personal approve/review action here lands on
 		// their own approval history next, not the generic Approved

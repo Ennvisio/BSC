@@ -28,3 +28,4 @@
 <!-- SRD theme — extends Bootstrap's own classes, see css/srd-theme.css -->
 <link rel="stylesheet" href="{{ asset('/assets/vendor/fonts/public-sans.css') }}">
 <link rel="stylesheet" href="{{url('/css/srd-theme.css')}}?v={{ file_exists(base_path('css/srd-theme.css')) ? filemtime(base_path('css/srd-theme.css')) : 1 }}">
+@include('partials.deletion-policy-styles')

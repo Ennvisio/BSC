@@ -235,7 +235,7 @@ class RequisitionController extends Controller
         // files: a legitimately-preserved id always passes this since it was
         // only ever addable by this same officer, and this is what stops
         // someone linking another user's upload by editing form fields.
-        $ownedAttachmentIds = Attachment::where('uploaded_by', auth()->id())->pluck('id')->all();
+        $ownedAttachmentIds = Attachment::visible()->where('uploaded_by', auth()->id())->pluck('id')->all();
         $attachmentIdsByItem = (array) $request->input('attachment_ids', []);
 
         foreach ($request->item_id as $index => $itemId) {
@@ -391,7 +391,7 @@ class RequisitionController extends Controller
             ->snapshotFor($order->vessel_id, $order->orderItems->pluck('item_id')->all());
 
         // The item columns follow the category's own BSC form (see
-        // App\RequisitionPrintForm) - Spares shows manufacturer/part/item
+        // App\RequisitionPrintForm) - Spares shows drawing/part
         // numbers, Stores the IMPA code, and so on - same as the order detail
         // page and the printed form, rather than one fixed generic column.
         $headCols = \App\RequisitionPrintForm::headColumns($order->category->symbol ?? null);
@@ -413,10 +413,7 @@ class RequisitionController extends Controller
 
         // Same counter + symbol format as the existing single-step flow
         // (HomeController@storeOrder) - unchanged, just generated later.
-        $counter = Order::where('vessel_id', $order->vessel_id)
-            ->whereYear('req_date', Carbon::now()->year)
-            ->where('ord_status', true)
-            ->count();
+        $counter = Order::submittedCount((int) $order->vessel_id, Carbon::now()->year);
         $counter += 1;
         if ($counter < 10) {
             $counter = '0'.$counter;
@@ -431,10 +428,14 @@ class RequisitionController extends Controller
         // No separate self-approval click needed - submitting the wizard
         // already represents the originator signing off on their own
         // requisition, so it goes straight to Master/Chief Engineer.
-        if ($order->created_by_role === 'chief-officer') {
+        // A role made on the Roles page takes the place of one of the two, as
+        // chosen there. If it may no longer raise, the officer submitting it does.
+        $raiser = app(\App\Support\RequisitionRaiser::class);
+        $side = $raiser->sideOfRole($order->created_by_role, $raiser::ITEM) ?? $raiser->sideOfUser(auth()->user(), $raiser::ITEM);
+        if ($side === 'chief-officer') {
             $order->status = 'approved by chief-officer';
             $orderApproval->cheif_ofcr_app = $order->created_by;
-        } elseif ($order->created_by_role === 'second-engineer') {
+        } elseif ($side === 'second-engineer') {
             $order->status = 'approved by second-engineer';
             $orderApproval->second_eng_app = $order->created_by;
         } else {

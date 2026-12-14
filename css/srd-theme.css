@@ -331,14 +331,124 @@ body.srd{ display:block; }
   .srd-stat-card{ margin-bottom:0; }
 }
 
-/* stack table rows as cards on very small screens */
+/* ---- phones: top bar must fit the screen -----------------------------
+   Menu button + Ship Repair/PMS switch + Users icon + name/email chip came
+   to ~517px, so on a 375px phone every signed-in page scrolled sideways.
+   Phones get the avatar only and icon-only module tabs (their aria-labels
+   in partials.module-switch keep them named for screen readers). Scoped to
+   .srd-topbar so the PMS layout's own header, which has room, keeps its text.
+------------------------------------------------------------------------ */
 @media (max-width: 575.98px){
-  .srd-table-responsive-cards table thead{ display:none; }
-  .srd-table-responsive-cards table, .srd-table-responsive-cards tbody, .srd-table-responsive-cards tr, .srd-table-responsive-cards td{ display:block; width:100%; }
-  .srd-table-responsive-cards tr{ padding:12px 16px; border-bottom:1px solid var(--srd-border-soft); }
-  .srd-table-responsive-cards td{ border:0; padding:3px 0; }
-  .srd-table-responsive-cards td[data-label]:before{
-    content:attr(data-label); display:block; font-size:10.5px; font-weight:600;
-    text-transform:uppercase; letter-spacing:.04em; color:#8b979c; margin-bottom:2px;
+  .srd-topbar{ padding:0 12px; }
+  .srd-topbar-left, .srd-topbar-right{ gap:8px; min-width:0; }
+  .srd-topbar .srd-user-meta{ display:none; }
+  .srd-topbar .srd-user-chip{ padding-left:8px; gap:6px; }
+  .srd-topbar .srd-module-tab span{ display:none; }
+  .srd-topbar .srd-module-tab{ padding:0 12px; }
+}
+
+/* ---- phones: no iOS zoom-on-focus, tappable buttons ------------------
+   iOS Safari zooms the page when a field with text under 16px gets focus.
+   Row action buttons (btn-sm, 34x31) were too small to hit reliably. */
+@media (max-width: 575.98px){
+  .srd input:not([type=checkbox]):not([type=radio]):not([type=range]),
+  .srd select,
+  .srd textarea{ font-size:16px; }
+  .srd .table .btn,
+  .srd .dataTables_wrapper .page-link,
+  .srd .pagination .page-link{ min-height:40px; min-width:40px; }
+  .srd .table .btn{ display:inline-flex; align-items:center; justify-content:center; }
+}
+
+/* ---- long pagers wrap instead of widening the page -------------------- */
+.srd .pagination{ flex-wrap:wrap; }
+
+/* ---- user menu (avatar dropdown) in both shells ----------------------
+   Bootstrap 4.0's Popper placed it past the right edge on phones (ending
+   at 462px on a 375px screen), so the page scrolled sideways and the menu
+   was cut off. Pin it under the avatar, right edges lined up, at every
+   width; !important beats Popper's inline position. */
+.srd-topbar .dropdown, .pms-header-user.dropdown{ position:relative; }
+.srd-topbar .dropdown-menu-right,
+.pms-header-user .dropdown-menu-right{
+  position:absolute !important; top:100% !important; right:0 !important; left:auto !important;
+  transform:none !important; margin-top:6px;
+  max-width:calc(100vw - 24px);
+}
+
+/* ---- phones: list tables become cards -------------------------------
+   Opt in with class="srd-cards" on the <table>. Its column headers say what
+   each cell is for:
+     data-card="title"    the card's heading (moved to the top)
+     data-card="hide"     left out on phones (# serials, audit columns)
+     data-card="actions"  a full-width button row at the bottom
+                          (a th.action counts as actions too)
+   srdCardLabels() in partials.body-scripts copies each header's text into
+   its cells' data-label, which the ::before below prints. Only CSS changes,
+   so DataTables search/sort/paging keep working. Above 576px: untouched. */
+@media (max-width: 575.98px){
+  table.srd-cards{ border:0 !important; background:transparent; }
+  table.srd-cards thead{ display:none; }
+  table.srd-cards, table.srd-cards tbody{ display:block; width:100% !important; }
+  table.srd-cards tbody tr{
+    display:flex; flex-direction:column;
+    background:#fff !important; border:1px solid var(--srd-border); border-radius:12px;
+    padding:12px 14px; margin-bottom:12px;
   }
+  table.srd-cards tbody td{
+    display:flow-root; border:0 !important;
+    padding:4px 0 4px 40% !important;
+    text-align:left !important; white-space:normal !important; overflow-wrap:anywhere;
+    width:auto !important; background:transparent !important;
+  }
+  /* The label floats into the left padding (the content box is 60% of the
+     cell, so -66.67% reaches the cell's edge and 61.67% is 37% of it).
+     flow-root makes the row as tall as a label that wraps, even when the
+     value is empty. */
+  table.srd-cards tbody td::before{
+    content:attr(data-label); float:left; width:61.67%; margin-left:-66.67%;
+    padding-top:1px; font-size:12px; font-weight:600; line-height:1.4; color:var(--srd-muted);
+  }
+  table.srd-cards tbody td.srd-card-title{
+    order:-1; padding:0 0 8px !important; margin-bottom:4px;
+    border-bottom:1px solid var(--srd-border-soft) !important;
+    font-size:15px; font-weight:600;
+  }
+  table.srd-cards tbody td.srd-card-hide{ display:none; }
+  table.srd-cards tbody td.srd-card-actions{
+    order:99; display:flex; flex-wrap:wrap; gap:8px;
+    padding:10px 0 0 !important; margin-top:6px;
+    border-top:1px solid var(--srd-border-soft) !important;
+  }
+  table.srd-cards tbody td.srd-card-actions .btn{ flex:1 1 auto; min-height:40px; margin:0 !important; }
+  table.srd-cards tbody td.srd-card-title::before,
+  table.srd-cards tbody td.srd-card-actions::before,
+  table.srd-cards tbody td[colspan]::before{ display:none; }
+  /* "No data" / "No matching records" rows */
+  table.srd-cards tbody td[colspan]{ padding:8px 0 !important; text-align:center !important; }
+}
+
+/* ---- detail and report tables: scroll box, first column frozen ------
+   class="srd-scroll-table" on the .table-responsive wrapper. The column
+   that stays put is .srd-sticky-col on its th/td, or every row's first
+   cell when the table has .srd-sticky-first. .col-optional columns are
+   left out on phones, and .srd-swipe-hint (placed above the box) only
+   shows there, since nothing else says the box scrolls sideways. */
+.srd-scroll-table .srd-sticky-col,
+.srd-scroll-table table.srd-sticky-first tr > :first-child{
+  position:sticky; left:0; z-index:2;
+  background-color:#fff; box-shadow:1px 0 0 var(--srd-border);
+}
+.srd-scroll-table thead .srd-sticky-col,
+.srd-scroll-table table.srd-sticky-first thead tr > :first-child{ z-index:3; }
+.srd-swipe-hint{ display:none; }
+@media (max-width: 575.98px){
+  .srd-scroll-table .col-optional{ display:none !important; }
+  .srd-swipe-hint{ display:block; font-size:12px; color:var(--srd-muted); margin:0 0 6px; }
+  /* long text in a frozen column: 3 lines, tap to read the rest */
+  .srd-clamp{
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
+    overflow:hidden; cursor:pointer;
+  }
+  .srd-clamp.is-open{ display:block; -webkit-line-clamp:unset; }
 }

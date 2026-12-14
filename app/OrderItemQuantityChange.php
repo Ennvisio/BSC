@@ -52,6 +52,6 @@ class OrderItemQuantityChange extends Model
 
     public static function roleLabel(?string $role): string
     {
-        return self::ROLE_LABELS[$role] ?? ucwords(str_replace('-', ' ', (string) $role));
+        return self::ROLE_LABELS[$role] ?? app(\App\Support\RequisitionRaiser::class)->label($role);
     }
 }

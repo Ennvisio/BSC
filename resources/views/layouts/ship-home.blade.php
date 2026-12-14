@@ -17,6 +17,9 @@
 		padding: 0;
 	}
 </style>
+@if(session('message'))
+<div class="alert alert-info">{{ session('message') }}</div>
+@endif
 {{-- Only present when HomeController@index built the dashboard for
 	 chief-officer/second-engineer - Pending/Approved/Received Requisition
 	 reuse this same view for every ship role without passing $stats, so
@@ -147,6 +150,7 @@
 			</div>
 		</a>
 	</div>
+	@permitted('stock.view')
 	<div class="col-6 col-md-4 mb-3">
 		<a href="{{url('/catalog/browse')}}" class="text-decoration-none">
 			<div class="srd-stat-card">
@@ -158,6 +162,7 @@
 			</div>
 		</a>
 	</div>
+	@endpermitted
 </div>
 @endisset
 
@@ -233,11 +238,11 @@
 				 (the dashboard's Latest 5 box) opts out with data-no-datatable
 				 instead, same effect as data-server-paginated: a plain static
 				 table, like My Draft Requisitions above it. --}}
-			<table id="example" class="table table-bordered dt-responsive" style="width: 100%;" @if($serverPaged) data-server-paginated="1" @endif @if($plainOrders ?? false) data-no-datatable="1" @endif>
+			<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;" @if($serverPaged) data-server-paginated="1" @endif @if($plainOrders ?? false) data-no-datatable="1" @endif>
 				<thead>
-					<th>#</th>
-					<th>Req. No</th>
-					<th>Category</th>
+					<th data-card="hide">#</th>
+					<th data-card="title">Req. No</th>
+					<th data-card="hide">Category</th>
 					<th>Vessel Name</th>
 					<th>Req. Date</th>
 					<th>Port</th>

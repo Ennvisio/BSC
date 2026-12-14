@@ -53,6 +53,7 @@ class ServiceRequisitionController extends Controller
 
         return view('layouts.service-requisition-create', [
             'types' => self::TYPES,
+            'reviewer' => $this->raisesFor() === 'second-engineer' ? 'Chief Engineer' : 'Master',
             'certificateCategories' => $certificateCategories,
             'budgetGroups' => \App\BudgetGroup::ofKind(\App\BudgetGroup::KIND_SERVICE),
         ]);
@@ -135,8 +136,9 @@ class ServiceRequisitionController extends Controller
         }
 
         $role = auth()->user()->role->role;
+        $side = $this->raisesFor();
 
-        $requisition = DB::transaction(function () use ($request, $vesselId, $lines, $role) {
+        $requisition = DB::transaction(function () use ($request, $vesselId, $lines, $role, $side) {
             $requisition = ServiceRequisition::create([
                 'vessel_id' => $vesselId,
                 'req_date' => Carbon::now(),
@@ -145,7 +147,7 @@ class ServiceRequisitionController extends Controller
                 'due_date' => $request->due_date ?: null,
                 'description' => $request->description,
                 'is_submitted' => true,
-                'status' => 'approved by '.$role,
+                'status' => 'approved by '.$side,
                 'created_by' => auth()->id(),
                 'created_by_role' => $role,
             ]);
@@ -163,8 +165,8 @@ class ServiceRequisitionController extends Controller
             // raiser's own queue.
             ServiceRequisitionApproval::create([
                 'service_requisition_id' => $requisition->id,
-                'cheif_ofcr_app' => $role === 'chief-officer' ? auth()->id() : null,
-                'second_eng_app' => $role === 'second-engineer' ? auth()->id() : null,
+                'cheif_ofcr_app' => $side === 'chief-officer' ? auth()->id() : null,
+                'second_eng_app' => $side === 'second-engineer' ? auth()->id() : null,
             ]);
 
             return $requisition;
@@ -252,11 +254,16 @@ class ServiceRequisitionController extends Controller
         ]));
     }
 
+    /** Whose place the user takes in the chain: chief-officer, second-engineer, or null. */
+    private function raisesFor(): ?string
+    {
+        return app(\App\Support\RequisitionRaiser::class)->sideOfUser(auth()->user(), \App\Support\RequisitionRaiser::SERVICE);
+    }
+
     private function authorizeMember(): void
     {
         abort_unless(
-            in_array(auth()->user()->role->role ?? null, ['chief-officer', 'second-engineer'], true)
-                && ! empty(auth()->user()->role->vessel_id),
+            $this->raisesFor() !== null && ! empty(auth()->user()->role->vessel_id),
             403
         );
     }

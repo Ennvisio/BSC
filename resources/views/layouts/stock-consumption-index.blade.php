@@ -72,7 +72,7 @@
 					@endforelse
 				</tbody>
 			</table>
-			{{ $consumptions->links() }}
+			{{ $consumptions->onEachSide(1)->links() }}
 		</div>
 	</div>
 </div>

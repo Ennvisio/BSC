@@ -125,7 +125,9 @@ class PmsRequiredPartController extends Controller
 
     public function destroy(PmsRequiredPart $part, PmsPartsService $service)
     {
-        $this->authorizeJobPart($part);
+        // Template rows belong to a definition and are edited with it.
+        abort_unless($part->job_id, 404);
+        $this->authorizePmsDelete(PmsJob::findOrFail($part->job_id)->vessel_id);
         $this->refuseIfRequisitioned($part, $service);
 
         $part->delete();
@@ -136,7 +138,7 @@ class PmsRequiredPartController extends Controller
     /** Make a requisition draft of the selected parts and hand over to the requisition wizard. */
     public function requisition(Request $request, PmsJob $job, PmsPartsService $service)
     {
-        abort_unless($this->canRequisitionForVessel($job->vessel_id), 403, 'Only this vessel\'s chief officer or second engineer can raise a requisition.');
+        abort_unless($this->canRequisitionForVessel($job->vessel_id), 403, 'Only those who raise requisitions on this vessel can raise a requisition.');
 
         $request->validate(['part_ids' => ['required', 'array', 'min:1'], 'part_ids.*' => ['integer']], ['part_ids.required' => 'Select at least one part to requisition.']);
 
@@ -160,7 +162,7 @@ class PmsRequiredPartController extends Controller
     {
         abort_unless($part->job_id, 404);
         $job = PmsJob::findOrFail($part->job_id);
-        abort_unless($this->canRequisitionForVessel($job->vessel_id), 403, 'Only this vessel\'s chief officer or second engineer can change a requisition.');
+        abort_unless($this->canRequisitionForVessel($job->vessel_id), 403, 'Only those who raise requisitions on this vessel can change a requisition.');
 
         $service->removeFromRequisition($part);
 

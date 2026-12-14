@@ -85,14 +85,24 @@ class ServiceRequisition extends Model
      */
     public function receiptConfirmerRole(): string
     {
-        return in_array($this->created_by_role, Order::RAISER_ROLES, true)
-            ? $this->created_by_role
-            : 'master';
+        return app(\App\Support\RequisitionRaiser::class)->receiptRole($this->created_by_role, (int) $this->vessel_id, \App\Support\RequisitionRaiser::SERVICE);
     }
 
     public function receiptConfirmerLabel(): string
     {
-        return ucwords(str_replace('-', ' ', $this->receiptConfirmerRole()));
+        return app(\App\Support\RequisitionRaiser::class)->label($this->receiptConfirmerRole());
+    }
+
+    /**
+     * The title the raiser signed under: a new role's own name, not that of the
+     * officer whose place it takes in the chain.
+     */
+    private function raiserTitle(string $builtIn, ?int $signer): string
+    {
+        return $signer !== null && $signer === (int) $this->created_by && ! isset(Role::TYPE_BY_ROLE[$this->created_by_role])
+            && app(\App\Support\Access::class)->definition((string) $this->created_by_role) !== null
+            ? app(\App\Support\RequisitionRaiser::class)->label($this->created_by_role)
+            : $builtIn;
     }
 
     /** Has this requisition entered the procurement workflow at all? */
@@ -372,8 +382,8 @@ class ServiceRequisition extends Model
         }
 
         $steps = [
-            ['Chief Officer', $approval->cheif_ofcr_app],
-            ['Second Engineer', $approval->second_eng_app],
+            [$this->raiserTitle('Chief Officer', $approval->cheif_ofcr_app), $approval->cheif_ofcr_app],
+            [$this->raiserTitle('Second Engineer', $approval->second_eng_app), $approval->second_eng_app],
             ['Master', $approval->master_app],
             ['Chief Engineer', $approval->chief_eng_app],
         ];

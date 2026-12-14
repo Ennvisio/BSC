@@ -18,6 +18,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Schema::defaultStringLength(191);
 
+        \App\Support\Access::registerBlade();
+
         // Keep the cached sidebar/dashboard counts current: any save or
         // delete through Eloquent clears that model's cached count.
         foreach (\App\Support\NavCounts::MODELS as $key => $model) {

@@ -23,18 +23,20 @@
 			</form>
 			@endif
 			<div class="right-buttons">
+				@permitted('certificates.edit')
 				<button type="button" class="btn btn-primary" data-toggle="modal" data-target="#myModal"> <i class="fas fa-plus-square"></i> Add New Certificate</button>
+				@endpermitted
 				<button class="btn btn-info btn-bvprint" onClick="print_this();"><i class="fa fa-print"></i>  Print</button>
 			</div>
 		</div>
 		<!-- card-hader -->
 		<!-- card-body -->
 		<div class="card-body">
-			<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+			<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
 				<thead>
-					<th>#</th>
+					<th data-card="hide">#</th>
 					<th>Category</th>
-					<th>Certificate Title</th>
+					<th data-card="title">Certificate Title</th>
 					<th>Issueing Authority</th>
 					<th>Issued On</th>
 					<th>Renewal</th>
@@ -344,6 +346,8 @@
 							<div class="row justify-content-center">
 								<iframe id="prev_image1exist" src="" width="100%" frameborder="0"></iframe>
 							</div>
+							{{-- PD-62: earlier copies are kept; listed by dataForm.js. --}}
+							<div class="cert-copy-history small mt-1"></div>
 							<input type="file" id="image1exist"  class="form-control Certificate_Copy" name="Certificate_Copy">
 							<div class="err_msg">
 								<span class="file_error"></span>

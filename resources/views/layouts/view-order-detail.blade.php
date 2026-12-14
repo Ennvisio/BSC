@@ -625,7 +625,7 @@
 						<div class="od-rejected-by">
 							{{ optional($order->rejectedBy)->name ?? 'Unknown user' }}
 							@if($order->rejected_by_role)
-							<span class="role">{{ str_replace('-', ' ', $order->rejected_by_role) }}</span>
+							<span class="role">{{ app(\App\Support\RequisitionRaiser::class)->label($order->rejected_by_role) }}</span>
 							@endif
 							@if($order->rejected_at)
 							&middot; {{ \Carbon\Carbon::parse($order->rejected_at)->format('d M Y, h:i A') }}
@@ -682,7 +682,10 @@
 							@endforeach
 						</div>
 						@endif
-						<div class="table-responsive">
+						{{-- Phones: the item name column stays put while the figures
+							 scroll under it; the hint only shows below 576px. --}}
+						<p class="srd-swipe-hint"><i class="fas fa-arrows-alt-h"></i> Swipe the table sideways to see every column</p>
+						<div class="table-responsive srd-scroll-table">
 						<table id="example" class="table table-striped table-bordered orderedItemTable OrderDetailsTable" style="width:auto; min-width:100%;">
 							<div class="row mb-3 justify-content-between" id="order-print-header2">
 								<div class="col">
@@ -708,7 +711,7 @@
 								// table's alignment out.
 								$showInvoiceCols = $showPrices && ($atInvoiceStage || $hasPricing);
 								// The item columns follow the category's own BSC form
-								// (App\RequisitionPrintForm): Spares shows drawing/part/item
+								// (App\RequisitionPrintForm): Spares shows drawing/part
 								// numbers, Stores the IMPA code, and so on.
 								$formSymbol = $order->category->symbol ?? null;
 								$headCols = \App\RequisitionPrintForm::headColumns($formSymbol);
@@ -728,7 +731,7 @@
 								<tr>
 									<th>No.</th>
 									@foreach($headCols as $col)
-									<th class="{{ !empty($col['code']) ? 'code-col' : '' }}">{{ $col['label'] }}</th>
+									<th class="{{ !empty($col['code']) ? 'code-col' : '' }}{{ in_array($col['get'], ['name', 'name_with_spec'], true) ? ' srd-sticky-col' : '' }}">{{ $col['label'] }}</th>
 									@endforeach
 									<th>Unit</th>
 									<th class="num">Opening Stock</th>
@@ -760,8 +763,8 @@
 									@foreach($headCols as $col)
 									@php $cellValue = \App\RequisitionPrintForm::valueFor($col['get'], $orderItem, $liveStock); @endphp
 									@if(in_array($col['get'], ['name', 'name_with_spec'], true))
-									<td class="item-name-td">
-										{!! nl2br(e($cellValue !== '' ? $cellValue : ($orderItem->item->name ?? ''))) !!}
+									<td class="item-name-td srd-sticky-col">
+										<div class="srd-clamp">{!! nl2br(e($cellValue !== '' ? $cellValue : ($orderItem->item->name ?? ''))) !!}</div>
 										@if($orderItem->attachments->isNotEmpty())
 										<br>
 										<button type="button" class="btn btn-link p-0 see-attachments-link" data-toggle="modal" data-target="#view-attachments-modal"
@@ -1173,9 +1176,7 @@
 									@if($step->attachments->isNotEmpty())
 									<div class="t-docs">
 										@foreach($step->attachments as $doc)
-										<a href="{{ url('/attachments/'.$doc->id.'/view') }}" target="_blank" rel="noopener" class="t-doc">
-											<i class="fas fa-paperclip"></i> {{ $doc->title }}
-										</a>
+										@include('partials.procurement-doc-link', ['doc' => $doc])
 										@endforeach
 									</div>
 									@endif
@@ -1971,7 +1972,7 @@ $(function () {
 		.done(function (response) {
 			$('#confirm-receipt-modal').modal('hide');
 			swal('Congratulation!', response[0], 'success').then(function () {
-				window.location.href = response.redirect || '/approved/requisition';
+				window.location.href = response.redirect || '/received/requisition';
 			});
 		})
 		.fail(function (xhr) {

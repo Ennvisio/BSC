@@ -322,6 +322,16 @@ $(document).on('click','.edit-certificate',function(e){
       // not just whatever the form happened to load with.
       $('#certificate_edit_form .cert-permanent').trigger('change');
       $('#certificate_edit_form iframe#prev_image1exist').attr('src',res[0]['cert_copy'] ? res[1]+'/'+res[0]['cert_copy'] : '');
+      // PD-62: every earlier copy stays available.
+      var history = $('#certificate_edit_form .cert-copy-history').empty();
+      var earlier = (res[2] || []).filter(function(c){ return !c.current; });
+      if (earlier.length) {
+        history.append($('<div>').text('Earlier copies:'));
+        earlier.forEach(function(c){
+          history.append($('<div>').append($('<a target="_blank" rel="noopener">').attr('href', res[1]+'/'+c.path)
+            .text(c.uploaded_at ? 'Uploaded '+c.uploaded_at : 'Uploaded before history began')));
+        });
+      }
       $('#certificate_edit_form .Cert_Id').val(res[0]['id'])
     },
     error: function(errors)
@@ -1052,6 +1062,14 @@ $(document).on('submit','#item_add_form',function(event){
     {
       console.log(response);
       toastr.success( 'New Item Added Successfully!','Well Done!')
+      // The item list is paged by the server: reload so the new item shows
+      // at the top of page 1 with the right serial numbers.
+      if($('#example').is('[data-server-paginated]')){
+        swal('Excellent!',response[0],'success').then(function() {
+          window.location = window.location.pathname;
+        });
+        return;
+      }
       var  idx= table.rows().count();
       idx++;
       var rowNode = table
@@ -1145,10 +1163,17 @@ $(document).on('submit','#item_edit_form',function(event){
       response[1]['updated_by'], 
       '<button class="btn btn-info edit-item mr-1" data-id="'+response[1]['id']+'" data-toggle="modal" data-target="#edit_template_modal"><i class="fas fa-edit"></i></button><button class="btn btn-danger delete-item" data-id="'+response[1]['id']+'" data-toggle="modal" data-target="#delete_template_modal"><i class="fas fa-trash-alt"></i></button>'
       ];
-      table
-      .row( 'tr#'+tr_id )
-      .data(rData)
-      .draw();
+      if($('#example').is('[data-server-paginated]')){
+        // Server-paged list: no DataTable, so update the row's cells directly.
+        $('tr#'+tr_id).children('td').each(function(i){
+          $(this).html(rData[i]);
+        });
+      } else {
+        table
+        .row( 'tr#'+tr_id )
+        .data(rData)
+        .draw();
+      }
       swal('Excellent!',response[0],'success').then(function() {
         $("[data-dismiss=modal]").trigger({ type: "click" });
         $('#item_edit_form')[0].reset();
@@ -1196,6 +1221,10 @@ $(document).on('click', '.delete-item', function(){
               })
               .done(function(response){
                 swal('Wel Done!',response[0],'success').then(function(){
+                  if($('#example').is('[data-server-paginated]')){
+                    $("tr#"+tr_id).remove();
+                    return;
+                  }
                   table
                   .row("tr#"+tr_id)
                   .remove()
@@ -1753,7 +1782,7 @@ $(document).on('submit','#user_add_form',function(event){
       var  idx= table.rows().count();
       idx++;
       var rowNode = table
-      .row.add( ['<b class="serial">'+idx+'</b>', response[1]['name'], response[1]['email'], response[2]['role'], userTypeBadge(response[2]['user_type']), response[3], response[2]['created_by']+ '<br><small class="text-muted">' +String(response[1]['created_label']).replace(', ','<br>')+'</small>', response[2]['updated_by'] +'<br><small class="text-muted">'+String(response[1]['updated_label']).replace(', ','<br>')+'</small>',
+      .row.add( ['<b class="serial">'+idx+'</b>', response[1]['name'], response[1]['email'], response[2]['role_name'], userTypeBadge(response[2]['user_type']), response[3], response[2]['created_by']+ '<br><small class="text-muted">' +String(response[1]['created_label']).replace(', ','<br>')+'</small>', response[2]['updated_by'] +'<br><small class="text-muted">'+String(response[1]['updated_label']).replace(', ','<br>')+'</small>',
         '<div class="action"><button class="btn btn-info mr-1 edit-user" data-id="'+response[1]['id']+'" data-toggle="modal" data-target="#edit_template_modal"><i class="fas fa-edit"></i></button>'+
         '<button class="btn btn-danger delete-user" data-id="'+response[1]['id']+'" data-toggle="modal" data-target="#delete_template_modal"><i class="fas fa-trash-alt"></i></button><div>'])
       .order([0, 'dsc']).draw()
@@ -1918,7 +1947,7 @@ $(document).on('submit','#user_edit_form',function(event){
       '<b class="serial">'+tr_sl+'</b>',
       response[1]['name'],
       response[1]['email'],
-      response[2]['role'], userTypeBadge(response[2]['user_type']),
+      response[2]['role_name'], userTypeBadge(response[2]['user_type']),
       response[3], 
       response[2]['created_by']+'<br><small class="text-muted">'+String(response[1]['created_label']).replace(', ','<br>')+'</small>', 
       response[2]['updated_by']+'<br><small class="text-muted">'+String(response[1]['updated_label']).replace(', ','<br>')+'</small>',  
@@ -2056,7 +2085,8 @@ $(document).on('click', '.restore', function(){
               })
 
               .fail(function(response){
-                swal('Oops...', 'Something went wrong!' , 'error');
+                var message = response.responseJSON && response.responseJSON.message ? response.responseJSON.message : 'Something went wrong!';
+                swal('Not restored', message, 'error');
               });
             });
           },
@@ -2103,13 +2133,15 @@ $(document).on('click', '.permanent_delete', function(){
                     .draw();
                   });
                 }else{
-                  swal('Sorry...', 'Something went wrong!' , 'warning');
+                  swal('Sorry...', response.message || 'Something went wrong!' , 'warning');
                 }
                 // console.log(response.delete);
                 // location.reload(true);
               })
               .fail(function(response){
-                swal('Oops...', 'Something went wrong!' , 'error');
+                // PD-60: a refused permanent delete says why (422 + message).
+                var message = response.responseJSON && response.responseJSON.message;
+                swal(message ? 'Not deleted' : 'Oops...', message || 'Something went wrong!' , message ? 'warning' : 'error');
               });
             });
           },

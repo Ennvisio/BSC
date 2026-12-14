@@ -70,6 +70,28 @@ class StockItemCardTest extends TestCase
         $response->assertSeeText('Testing consumption');
     }
 
+    /** The link opens the job's window on the PMS Jobs page, not the raw JSON the window reads. */
+    public function test_a_pms_consumption_links_to_the_job_on_the_pms_jobs_page(): void
+    {
+        $category = $this->makeCategory();
+        $item = $this->makeItem($category->id);
+        $officer = $this->makeUser('master', $this->vesselId);
+        $stock = new StockService;
+        $jobId = '11111111-2222-4333-8444-555555555555';
+
+        $stock->addFromReceipt($this->vesselId, $item->id, 5, $officer->id, \Carbon\Carbon::parse('2026-01-05'), $this->makeOrder(['rcv_date' => '2026-01-05'])->id, null);
+        $consumption = $stock->consume($this->vesselId, $item->id, 1, 'used', 'PMS job: test', '2026-01-08', $officer->id);
+        \Illuminate\Support\Facades\DB::table('pms_used_parts')->insert([
+            'job_id' => $jobId, 'item_id' => $item->id, 'stock_consumption_id' => $consumption->id, 'quantity' => 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $html = $this->actingAs($officer)->get('/inventory/stock/'.$item->id.'?from=2020-01-01&to=2026-12-31')->assertOk()->getContent();
+
+        $this->assertStringContainsString(e(route('pms.jobs.index', ['vessel_id' => $this->vesselId, 'open' => $jobId])), $html);
+        $this->assertStringNotContainsString('/pms/jobs/'.$jobId.'"', $html);
+    }
+
     public function test_date_range_excludes_movements_outside_it(): void
     {
         $category = $this->makeCategory();

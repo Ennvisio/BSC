@@ -16,6 +16,6 @@ class PmsAccessGate
 
     public function canView(): bool
     {
-        return auth()->check() && ($this->pmsIsShip() || in_array($this->pmsRole(), self::$pmsFleetViewers, true));
+        return auth()->check() && $this->pmsAllows('pms.view');
     }
 }

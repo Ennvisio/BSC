@@ -226,7 +226,8 @@ class CatalogController extends Controller
         // admin user looking at a vessel they picked from the dropdown gets
         // the same read-only figures a shore user already saw before, never
         // an edit control for a vessel they aren't actually on.
-        $canEditStock = $this->isShipUser() && (auth()->user()->role->role ?? null) === 'master';
+        $canEditStock = $this->isShipUser() && (auth()->user()->role->role ?? null) === 'master'
+            && app(\App\Support\Access::class)->allows('stock.update');
 
         return $items->map(function ($item) use ($stock, $canEditStock) {
             $item->stock_qty = $stock[$item->id]['stock_qty'] ?? 0;

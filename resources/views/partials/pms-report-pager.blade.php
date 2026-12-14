@@ -6,6 +6,6 @@
 		@endif
 	</div>
 	@if($rows->hasPages())
-	{{ $rows->links('pagination::bootstrap-4') }}
+	{{ $rows->onEachSide(1)->links('pagination::bootstrap-4') }}
 	@endif
 </div>

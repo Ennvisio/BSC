@@ -4,7 +4,7 @@
 	<div class="card">
 		<div class="card-header pv-card-hader">
 			<strong class="pptitle">{{ $listTitle ?? 'Service Requisitions' }}</strong>
-			@if(in_array(auth()->user()->role->role, ['chief-officer', 'second-engineer']))
+			@if(app(\App\Support\RequisitionRaiser::class)->sideOfUser(auth()->user(), 'service_requisitions') !== null)
 			<div class="right-buttons">
 				<a href="{{ route('service-requisition.create') }}" class="btn btn-primary"><i class="fas fa-plus-square"></i> Add Service Requisition</a>
 			</div>
@@ -83,10 +83,10 @@
 			@if($serverPaged)@include('partials.server-list-controls', ['orders' => $requisitions, 'position' => 'top', 'q' => $q ?? '', 'perPage' => $perPageChoice ?? '15', 'keep' => array_filter(($filters ?? []) + ['status' => request()->query('status')])])@endif
 			{{-- data-server-paginated: paged and searched by the server, so DataTables
 				 keeps its hands off paging/search/sort (see print-pdf-custom.js). --}}
-			<table id="example" class="table table-bordered dt-responsive" style="width:100%;" @if($serverPaged) data-server-paginated="1" @endif>
+			<table id="example" class="table table-bordered dt-responsive srd-cards" style="width:100%;" @if($serverPaged) data-server-paginated="1" @endif>
 				<thead>
-					<th>#</th>
-					<th>Req. No</th>
+					<th data-card="hide">#</th>
+					<th data-card="title">Req. No</th>
 					<th>Type</th>
 					<th>Vessel</th>
 					<th>Items</th>

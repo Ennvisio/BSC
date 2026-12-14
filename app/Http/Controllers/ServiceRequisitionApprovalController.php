@@ -351,7 +351,8 @@ class ServiceRequisitionApprovalController extends Controller
             // Each SRD delegate role can be several real people, so GM picks a
             // person, not just a role - same as the item chain's delegation.
             'srdOfficers' => Role::whereIn('role', array_keys(self::SRD_COLUMNS))
-                ->with('user')->get()->groupBy('role'),
+                ->where('status', true)
+                ->with('user')->get()->filter(fn ($r) => $r->user !== null)->groupBy('role'),
         ]);
     }
 
@@ -433,7 +434,8 @@ class ServiceRequisitionApprovalController extends Controller
         $assignee = User::find($request->assigned_to);
         $assigneeRole = $assignee->role->role ?? null;
 
-        if (! $assignee || ! isset(self::SRD_COLUMNS[$assigneeRole])) {
+        // A switched-off account cannot sign in, so it would be stuck there.
+        if (! $assignee || ! $assignee->role?->status || ! isset(self::SRD_COLUMNS[$assigneeRole])) {
             return response()->json(['message' => 'Choose a reviewer to delegate this requisition to.'], 422);
         }
 

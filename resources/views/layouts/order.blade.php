@@ -141,11 +141,11 @@ position: absolute;
 			@if($serverPaged)@include('partials.server-list-controls', ['orders' => $orders, 'position' => 'top', 'q' => $q ?? '', 'perPage' => $perPageChoice ?? '15', 'withSearch' => auth()->user()->role->vessel_id !== null, 'keep' => array_filter(['status' => $status ?? null, 'ship_id' => $ship_id ?? null, 'cat_id' => $cat_id ?? null, 'from_date' => $from_date ?? null, 'end_date' => $end_date ?? null])])@endif
 			{{-- data-server-paginated: rows are paged by the server, so DataTables
 				 must leave this table alone (see admin-master / dataForm.js). --}}
-			<table id="example" class="table table-bordered dt-responsive" style="width: 100%;" @if($serverPaged) data-server-paginated="1" @endif>
+			<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;" @if($serverPaged) data-server-paginated="1" @endif>
 				<thead>
-					<th>#</th>
-					<th>Req. No</th>
-					<th>Category</th>
+					<th data-card="hide">#</th>
+					<th data-card="title">Req. No</th>
+					<th data-card="hide">Category</th>
 					<th>Vessel Name</th>
 					<th>Req. Date</th>
 					<th>Port</th>
