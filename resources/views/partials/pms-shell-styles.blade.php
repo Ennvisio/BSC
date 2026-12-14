@@ -91,4 +91,14 @@ a.pms-nav-link.active{ color:var(--od-accent-dark); }
 	.pms-nav{ padding:0 16px; }
 	.pms-main{ padding:16px; }
 }
+/* Phones: the vessel picker sat at the far end of the side-scrolling tab
+   bar, so you had to scroll right to find it. Put it first, full width,
+   and let the tabs wrap under it instead of scrolling. */
+@media (max-width:575.98px){
+	.pms-nav{ flex-wrap:wrap; }
+	.pms-nav-spacer{ display:none; }
+	.pms-vessel-form, .pms-vessel-name{ order:-1; flex:1 1 100%; padding:12px 0 4px; }
+	.pms-vessel-select{ flex:1 1 auto; min-width:0; font-size:16px; }
+	.pms-nav-link, .pms-nav-link.active{ padding:10px 12px 12px; }
+}
 </style>

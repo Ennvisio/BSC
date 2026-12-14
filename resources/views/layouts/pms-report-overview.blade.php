@@ -19,8 +19,9 @@
 					? '<a class="pms-num-link" href="'.e(route('pms.jobs.index', ['vessel_id' => $row['vessel_id'], 'filter' => $filter])).'">'.number_format($n).'</a>'
 					: '<span class="zero">0</span>';
 			@endphp
-			<div class="table-responsive">
-				<table class="table table-bordered table-sm pms-report-table">
+			<p class="srd-swipe-hint"><i class="fas fa-arrows-alt-h"></i> Swipe the table sideways to see every column</p>
+			<div class="table-responsive srd-scroll-table">
+				<table class="table table-bordered table-sm pms-report-table srd-sticky-first">
 					<thead>
 						<tr>
 							@foreach(\App\Services\PmsReports::OVERVIEW_COLUMNS as $col => $label)

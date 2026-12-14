@@ -753,7 +753,14 @@ $(function () {
 	$('#sr-delegate').on('click', function () {
 		var assignee = $('#sr-assignee').val();
 		if (!assignee) { swal('Choose a reviewer', 'Pick who should review this first.', 'warning'); return; }
-		post('{{ route("service-requisition.delegate") }}', { id: $(this).data('id'), assigned_to: assignee });
+		var id = $(this).data('id');
+		swal({
+			title: 'Delegate this requisition?',
+			text: 'It will go to ' + $.trim($('#sr-assignee option:selected').text()) + ', who takes it through to Delivery.',
+			type: 'question', showCancelButton: true, confirmButtonText: 'Yes, delegate it',
+		}).then(function (r) {
+			if (r === true || (r && r.value)) { post('{{ route("service-requisition.delegate") }}', { id: id, assigned_to: assignee }); }
+		});
 	});
 
 	$('#sr-reject').on('click', function () {

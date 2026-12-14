@@ -149,6 +149,34 @@ class RoleRaisesRequisitionsTest extends TestCase
         $this->assertSame(auth()->id(), (int) DB::table('service_requisition_approvals')->where('service_requisition_id', $requisition->id)->value($column));
     }
 
+    public function test_a_service_requisition_is_delegated_only_to_an_active_account(): void
+    {
+        $officer = $this->makeUser('chief-officer', $this->vesselId);
+        $id = DB::table('service_requisitions')->insertGetId(['vessel_id' => $this->vesselId, 'req_no' => 'SR-1', 'req_date' => now(), 'service_type' => 'shore_repair', 'description' => 'x', 'status' => 'approved by master', 'is_submitted' => true, 'created_by' => $officer->id, 'created_by_role' => 'chief-officer', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('service_requisition_approvals')->insert(['service_requisition_id' => $id, 'cheif_ofcr_app' => $officer->id, 'master_app' => $officer->id]);
+        $off = $this->makeUser('superintendent-srd');
+        $on = $this->makeUser('superintendent-srd');
+        DB::table('roles')->where('user_id', $off->id)->update(['status' => false]);
+        $this->signIn('gm-srd');
+
+        $this->get('/service-requisition/'.$id)->assertOk()->assertSee('Delegate this requisition?')
+            ->assertSee('<option value="'.$on->id.'">', false)->assertDontSee('<option value="'.$off->id.'">', false);
+        $this->postJson('/service-requisition/delegate', ['id' => $id, 'assigned_to' => $off->id])->assertStatus(422);
+        $this->assertNull(ServiceRequisition::find($id)->procurement_stage);
+        $this->postJson('/service-requisition/delegate', ['id' => $id, 'assigned_to' => $on->id])->assertOk();
+    }
+
+    public function test_confirming_delivery_says_so(): void
+    {
+        $this->role([...self::ALL, 'raise.deck']);
+        $this->signIn('custom-bosun');
+        $officer = $this->makeUser('am-ssm');
+        $order = $this->makeOrder(['status' => 'assigned', 'created_by_role' => 'custom-bosun', 'procurement_stage' => 'delivery', 'approval' => ['cheif_ofcr_app' => 1, 'master_app' => 1, 'gm_app' => 1, 'dgm_app_ssm' => 1, 'assigned_to_ssm' => $officer->id]]);
+        $this->actingAs($officer);
+        $this->postJson('/order/approve', ['id' => $order->id])->assertOk()->assertJsonPath('0', 'Delivery confirmed. It now waits for the Bosun & Crew to confirm receipt.');
+        $this->assertSame('delivered', $order->fresh()->status);
+    }
+
     public function test_each_kind_has_its_own_permission(): void
     {
         $this->role(['requisitions.view', 'service_requisitions.view', 'requisitions.raise', 'raise.deck']);

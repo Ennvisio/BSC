@@ -32,11 +32,11 @@
 		<!-- card-hader -->
 		<!-- card-body -->
 		<div class="card-body">
-			<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+			<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
 				<thead>
-					<th>#</th>
+					<th data-card="hide">#</th>
 					<th>Category</th>
-					<th>Certificate Title</th>
+					<th data-card="title">Certificate Title</th>
 					<th>Issueing Authority</th>
 					<th>Issued On</th>
 					<th>Renewal</th>

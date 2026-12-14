@@ -19,10 +19,10 @@
     <!-- ./pv-card-hader -->
     <!-- card-body -->
     <div class="card-body">
-      <table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+      <table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
         <thead>
-          <th>#</th>
-          <th>Name</th>
+          <th data-card="hide">#</th>
+          <th data-card="title">Name</th>
           <th>Owner</th>
           <th>Manager</th>
           <th>Master</th>

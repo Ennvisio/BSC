@@ -180,7 +180,9 @@ a.pms-tab.active{ color:#fff; }
 .pms-history-item.Completed{ border-left-color:var(--od-accent-dark); }
 .pms-history-item.WaitingApproval{ border-left-color:#5b3fa6; }
 @media (max-width:991px){
-	.pms-jobs-layout{ grid-template-columns:1fr; }
+	/* minmax(0,…) not 1fr: a 1fr track won't shrink below the jobs table's
+	   width, so the page grew to ~860px instead of the table scrolling. */
+	.pms-jobs-layout{ grid-template-columns:minmax(0,1fr); }
 	.pms-jobs-tree{ position:static; max-height:280px; }
 	.pms-jd-dl{ grid-template-columns:repeat(2, minmax(0,1fr)); }
 }

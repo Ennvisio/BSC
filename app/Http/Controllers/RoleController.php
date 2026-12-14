@@ -1101,7 +1101,9 @@ class RoleController extends Controller
 			? "Requested Requisition already approved!"
 			: ($isSrdDelegate
 				? 'Reviewed and sent to GM (SRD) for approval.'
-				: "Requested Requisition has been approved successfully!");
+				: (in_array(auth()->user()->role->role, ['agm-ssm', 'am-ssm', 'superintendent-ssm'], true)
+				? 'Delivery confirmed. It now waits for the '.$order->receiptConfirmerLabel().' to confirm receipt.'
+				: "Requested Requisition has been approved successfully!"));
 
 		// Everyone who takes a personal approve/review action here lands on
 		// their own approval history next, not the generic Approved

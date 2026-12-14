@@ -35,6 +35,9 @@
 			</form>
 			@endif
 
+			{{-- .table-responsive: without it the table pushed the whole page
+				 sideways on a phone; now it scrolls inside the card (as user.blade.php). --}}
+			<div class="table-responsive">
 			<table id="equipment-table" class="table table-bordered dt-responsive" style="width:100%;">
 				<thead>
 					<th>#</th>
@@ -60,6 +63,7 @@
 					@endforelse
 				</tbody>
 			</table>
+			</div>
 		</div>
 	</div>
 </div>

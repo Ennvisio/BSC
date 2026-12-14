@@ -59,7 +59,7 @@
 		@endif
 	</div>
 	@if($orders->hasPages())
-	{{ $orders->links('pagination::bootstrap-4') }}
+	{{ $orders->onEachSide(1)->links('pagination::bootstrap-4') }}
 	@endif
 </div>
 @endif

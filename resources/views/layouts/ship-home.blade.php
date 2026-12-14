@@ -238,11 +238,11 @@
 				 (the dashboard's Latest 5 box) opts out with data-no-datatable
 				 instead, same effect as data-server-paginated: a plain static
 				 table, like My Draft Requisitions above it. --}}
-			<table id="example" class="table table-bordered dt-responsive" style="width: 100%;" @if($serverPaged) data-server-paginated="1" @endif @if($plainOrders ?? false) data-no-datatable="1" @endif>
+			<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;" @if($serverPaged) data-server-paginated="1" @endif @if($plainOrders ?? false) data-no-datatable="1" @endif>
 				<thead>
-					<th>#</th>
-					<th>Req. No</th>
-					<th>Category</th>
+					<th data-card="hide">#</th>
+					<th data-card="title">Req. No</th>
+					<th data-card="hide">Category</th>
 					<th>Vessel Name</th>
 					<th>Req. Date</th>
 					<th>Port</th>

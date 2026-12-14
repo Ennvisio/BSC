@@ -83,10 +83,10 @@
 			@if($serverPaged)@include('partials.server-list-controls', ['orders' => $requisitions, 'position' => 'top', 'q' => $q ?? '', 'perPage' => $perPageChoice ?? '15', 'keep' => array_filter(($filters ?? []) + ['status' => request()->query('status')])])@endif
 			{{-- data-server-paginated: paged and searched by the server, so DataTables
 				 keeps its hands off paging/search/sort (see print-pdf-custom.js). --}}
-			<table id="example" class="table table-bordered dt-responsive" style="width:100%;" @if($serverPaged) data-server-paginated="1" @endif>
+			<table id="example" class="table table-bordered dt-responsive srd-cards" style="width:100%;" @if($serverPaged) data-server-paginated="1" @endif>
 				<thead>
-					<th>#</th>
-					<th>Req. No</th>
+					<th data-card="hide">#</th>
+					<th data-card="title">Req. No</th>
 					<th>Type</th>
 					<th>Vessel</th>
 					<th>Items</th>

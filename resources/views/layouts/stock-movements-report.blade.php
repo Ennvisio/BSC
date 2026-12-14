@@ -79,12 +79,12 @@
 			</div>
 
 			<div class="table-responsive">
-				<table id="movements-table" class="table table-bordered table-sm" style="width:100%;">
+				<table id="movements-table" class="table table-bordered table-sm srd-cards" style="width:100%;">
 					<thead>
 						<tr>
 							<th>Date</th>
 							@if(!$lockedVessel)<th>Vessel</th>@endif
-							<th>Item</th>
+							<th data-card="title">Item</th>
 							<th>Type</th>
 							<th class="text-right">Qty</th>
 							<th class="text-right">Balance After</th>

@@ -49,15 +49,15 @@
 			@include('partials.server-list-controls', ['orders' => $items, 'position' => 'top', 'q' => $q ?? '', 'perPage' => $perPageChoice ?? '15', 'placeholder' => 'Search name, IMPA code, unit, category…', 'keep' => array_filter(['ship_id' => $ship_id ?: null, 'cat_id' => $cat_id ?: null])])
 			{{-- data-server-paginated: paged and searched by the server, so DataTables
 				 leaves this table alone (see body-scripts / dataForm.js). --}}
-			<table id="example" class="table table-bordered dt-responsive" style="width: 100%;" data-server-paginated="1">
+			<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;" data-server-paginated="1">
 				<thead>
-					<th>#</th>
+					<th data-card="hide">#</th>
 					<th>Impa Code</th>
-					<th>Name</th>
+					<th data-card="title">Name</th>
 					<th>Unit</th>
 					<th>Category</th>
-					<th>Created By</th>
-					<th>Updated By</th>
+					<th data-card="hide">Created By</th>
+					<th data-card="hide">Updated By</th>
 					<th class="action">Action</th>
 				</thead>
 				<tbody>

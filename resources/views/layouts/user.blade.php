@@ -67,16 +67,16 @@
 				 here, so without this wrapper a wide table pushes the whole page
 				 sideways; now it scrolls inside the card instead. --}}
 			<div class="table-responsive">
-			<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+			<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
 				<thead>
-					<th>#</th>
-					<th>Name</th>
+					<th data-card="hide">#</th>
+					<th data-card="title">Name</th>
 					<th>Email</th>
 					<th>Role</th>
 					<th>User Type</th>
 					<th>Vessel Name</th>
-					<th>Created By</th>
-					<th>Updated By</th>
+					<th data-card="hide">Created By</th>
+					<th data-card="hide">Updated By</th>
 					<th class="action">Action</th>
 				</thead>
 				<tbody>

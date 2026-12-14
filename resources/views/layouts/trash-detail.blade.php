@@ -31,10 +31,10 @@
 						Survey Trash
 					</div>
 					<div class="card-body">							
-						<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+						<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
 							<thead>
-								<th>#</th>
-								<th>Name</th>
+								<th data-card="hide">#</th>
+								<th data-card="title">Name</th>
 								<th>Society Name</th>
 								<th>Survey Date</th>
 								<th>Exp Date</th>
@@ -70,10 +70,10 @@
 						Certifciate Trash
 					</div>
 					<div class="card-body">
-						<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+						<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
 							<thead>
-								<th>#</th>
-								<th>Name</th>
+								<th data-card="hide">#</th>
+								<th data-card="title">Name</th>
 								<th>Issueing Authority</th>
 								<th>Issued On</th>
 								<th>Expiry</th>
@@ -120,10 +120,10 @@
 					</div>
 					<div class="card-body">
 
-						<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+						<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
 							<thead>
-								<th>#</th>
-								<th>Name</th>
+								<th data-card="hide">#</th>
+								<th data-card="title">Name</th>
 								<th>Owner</th>
 								<th>Manager</th>
 								<th>Master</th>
@@ -179,14 +179,14 @@
 						Categories Trash
 					</div>
 					<div class="card-body">
-						<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+						<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
 							<thead>
 								<tr>					
-									<th>#</th>
-									<th>Name</th>
+									<th data-card="hide">#</th>
+									<th data-card="title">Name</th>
 									<th>Symbol</th>
-									<th>Created By</th>
-									<th>Updated By</th>
+									<th data-card="hide">Created By</th>
+									<th data-card="hide">Updated By</th>
 									<th class="action">Action</th>
 								</tr>
 							</thead>
@@ -218,15 +218,15 @@
 						Items Trash
 					</div>
 					<div class="card-body">
-						<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+						<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
 							<thead>
-								<th>#</th>
+								<th data-card="hide">#</th>
 								<th>Imapa Code</th>
-								<th>Name</th>
+								<th data-card="title">Name</th>
 								<th>Unit</th>
 								<th>Category</th>
-								<th>Created By</th>
-								<th>Updated By</th>
+								<th data-card="hide">Created By</th>
+								<th data-card="hide">Updated By</th>
 								<th class="action">Action</th>
 							</thead>
 							<tbody>
@@ -259,17 +259,17 @@
 						Requisitions Trash
 					</div>
 					<div class="card-body">
-						<table id="example" class="table table-bordered dt-responsive" style="width: 100%;">
+						<table id="example" class="table table-bordered dt-responsive srd-cards" style="width: 100%;">
 							<thead>
-								<th>#</th>
-								<th>Req. No</th>
+								<th data-card="hide">#</th>
+								<th data-card="title">Req. No</th>
 								<th>Category</th>
 								<th>Vessel Name</th>
 								<th>Req. Date</th>
 								<th>Port</th>
 								<th>Stage</th>
-								<th>Created By</th>
-								<th>Updated By</th>
+								<th data-card="hide">Created By</th>
+								<th data-card="hide">Updated By</th>
 								<!-- <th class="action">Action</th> -->
 							</thead>
 							<tbody>
