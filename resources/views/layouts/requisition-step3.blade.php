@@ -75,12 +75,12 @@
 								@foreach($headCols as $col)
 								@php $cellValue = \App\RequisitionPrintForm::valueFor($col['get'], $orderItem, $liveStock); @endphp
 								@if(in_array($col['get'], ['name', 'name_with_spec'], true))
-								<td>{!! nl2br(e($cellValue !== '' ? $cellValue : ($orderItem->item->name ?? ''))) !!}</td>
+								<td>{!! nl2br(e($cellValue !== '' ? $cellValue : ($orderItem->item->name ?? 'Item no longer in catalogue'))) !!}</td>
 								@else
 								<td>{{ $cellValue !== '' ? $cellValue : '—' }}</td>
 								@endif
 								@endforeach
-								<td>{{ $orderItem->item->unit }}</td>
+								<td>{{ $orderItem->item->unit ?? '—' }}</td>
 								<td>{{ $orderItem->opening_stock ?? '—' }}</td>
 								<td>{{ $orderItem->last_supply_qty ?? '—' }}</td>
 								<td>{{ $orderItem->last_supply_date ? \Carbon\Carbon::parse($orderItem->last_supply_date)->format('d M Y') : '—' }}</td>
@@ -89,7 +89,7 @@
 								<td>
 									@if($orderItem->attachments->isNotEmpty())
 									<button type="button" class="btn btn-link p-0 see-attachments-link" data-toggle="modal" data-target="#view-attachments-modal"
-										data-item-name="{{ $orderItem->item->name }}"
+										data-item-name="{{ $orderItem->item->name ?? 'Item no longer in catalogue' }}"
 										data-attachments="{{ $orderItem->attachments->map(fn($a) => ['title'=>$a->title,'kind'=>$a->kind,'uploaded_by'=>$a->uploader->name ?? '','uploaded_at'=>optional($a->pivot->created_at)->diffForHumans() ?? $a->created_at->diffForHumans(),'view_url'=>url('/attachments/'.$a->id.'/view')])->toJson() }}">
 										See attachments ({{ $orderItem->attachments->count() }})
 									</button>

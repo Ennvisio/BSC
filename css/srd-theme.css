@@ -415,6 +415,13 @@ body.srd{ display:block; }
     font-size:15px; font-weight:600;
   }
   table.srd-cards tbody td.srd-card-hide{ display:none; }
+  /* cards that open the record's page on tap (srdCardHref in srd-theme.js) */
+  table.srd-cards tbody tr.srd-card-link{ cursor:pointer; position:relative; padding-right:34px; }
+  table.srd-cards tbody tr.srd-card-link::after{
+    content:"\f054"; font-family:"Font Awesome 5 Free"; font-weight:900; font-size:12px;
+    position:absolute; right:14px; top:16px; color:var(--srd-muted);
+  }
+  table.srd-cards tbody tr.srd-card-link:active{ background:#f4f6f6 !important; }
   table.srd-cards tbody td.srd-card-actions{
     order:99; display:flex; flex-wrap:wrap; gap:8px;
     padding:10px 0 0 !important; margin-top:6px;
@@ -451,4 +458,40 @@ body.srd{ display:block; }
     overflow:hidden; cursor:pointer;
   }
   .srd-clamp.is-open{ display:block; -webkit-line-clamp:unset; }
+}
+
+/* ---- page-change loader (srdLoader in js/srd-theme.js) ---------------
+   A thin bar across the top as soon as a page starts loading; after 300ms
+   a light veil with "Loading…" so a slow page still shows the click took. */
+#srd-loader{ display:none; }
+#srd-loader.is-on{ display:block; }
+.srd-loader-bar{
+  position:fixed; top:0; left:0; right:0; height:3px; z-index:2000; overflow:hidden;
+  background:rgba(0,113,132,.15);
+}
+.srd-loader-bar::before{
+  content:""; position:absolute; top:0; bottom:0; left:-40%; width:40%;
+  background:#007184; border-radius:0 2px 2px 0;
+  animation:srd-loader-slide 1.1s ease-in-out infinite;
+}
+@keyframes srd-loader-slide{ 0%{ left:-40%; } 100%{ left:100%; } }
+.srd-loader-veil{
+  position:fixed; inset:3px 0 0 0; z-index:1999; display:flex; align-items:center; justify-content:center;
+  background:rgba(244,246,246,.55); opacity:0; pointer-events:none; transition:opacity .15s ease;
+}
+#srd-loader.is-slow .srd-loader-veil{ opacity:1; pointer-events:auto; cursor:progress; }
+.srd-loader-pill{
+  display:flex; align-items:center; gap:10px; padding:10px 16px; border-radius:999px;
+  background:#fff; border:1px solid var(--srd-border, #e3e8e7); box-shadow:0 4px 16px rgba(23,36,43,.08);
+  font-size:13.5px; font-weight:600; color:var(--srd-ink, #17242b);
+}
+.srd-loader-spin{
+  width:16px; height:16px; border-radius:50%;
+  border:2px solid rgba(0,113,132,.2); border-top-color:#007184;
+  animation:srd-loader-spin .7s linear infinite;
+}
+@keyframes srd-loader-spin{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce){
+  .srd-loader-bar::before{ animation:none; left:0; width:100%; opacity:.6; }
+  .srd-loader-spin{ animation-duration:1.6s; }
 }

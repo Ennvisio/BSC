@@ -764,11 +764,13 @@
 									@php $cellValue = \App\RequisitionPrintForm::valueFor($col['get'], $orderItem, $liveStock); @endphp
 									@if(in_array($col['get'], ['name', 'name_with_spec'], true))
 									<td class="item-name-td srd-sticky-col">
-										<div class="srd-clamp">{!! nl2br(e($cellValue !== '' ? $cellValue : ($orderItem->item->name ?? ''))) !!}</div>
+										{{-- An item deleted from the catalogue (hard delete) leaves
+											 $orderItem->item null: say so instead of crashing the page. --}}
+										<div class="srd-clamp">{!! nl2br(e($cellValue !== '' ? $cellValue : ($orderItem->item->name ?? 'Item no longer in catalogue'))) !!}</div>
 										@if($orderItem->attachments->isNotEmpty())
 										<br>
 										<button type="button" class="btn btn-link p-0 see-attachments-link" data-toggle="modal" data-target="#view-attachments-modal"
-											data-item-name="{{ $orderItem->item->name }}"
+											data-item-name="{{ $orderItem->item->name ?? 'Item no longer in catalogue' }}"
 											data-attachments="{{ $orderItem->attachments->map(fn($a) => ['title'=>$a->title,'kind'=>$a->kind,'uploaded_by'=>$a->uploader->name ?? '','uploaded_at'=>optional($a->pivot->created_at)->diffForHumans() ?? $a->created_at->diffForHumans(),'view_url'=>url('/attachments/'.$a->id.'/view')])->toJson() }}"
 											style="font-size:12px;">
 											<i class="fas fa-paperclip"></i> See attachments ({{ $orderItem->attachments->count() }})
@@ -779,7 +781,7 @@
 									<td class="{{ !empty($col['code']) ? 'code-cell' : '' }}">{{ $cellValue !== '' ? $cellValue : '—' }}</td>
 									@endif
 									@endforeach
-									<td class="item-unit">{{$orderItem->item->unit}}</td>
+									<td class="item-unit">{{ $orderItem->item->unit ?? '—' }}</td>
 									{{-- Opening Stock and Last Supply are the figures captured when this
 										 requisition was raised, so an old form still prints what justified
 										 it. In Stock is live - what is on board right now. --}}
