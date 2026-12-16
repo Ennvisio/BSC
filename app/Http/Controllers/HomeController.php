@@ -52,12 +52,46 @@ class HomeController extends Controller
   {
     $this->middleware('auth');
   }
+  /**
+   * The count cards for a role made on the Roles page, per kind it may view.
+   * Each card opens the list it was counted from.
+   *
+   * @return array<string, array<string, array{0: int, 1: string}>>
+   */
+  private function roleHomeCounts(): array
+  {
+    $ship = $this->isPinnedToVessel();
+    $counts = [];
+    if (app(Access::class)->allows('requisitions.view')) {
+      $orders = fn (string $status) => $ship
+        ? app(RoleController::class)->shipTrackingScope($status === 'rejected')
+        : Order::where('ord_status', true);
+      foreach (Order::OVERVIEW_STATUSES as $status) {
+        $counts['Item Requisition'][$status] = [
+          $orders($status)->overviewStatus($status)->count(),
+          $ship ? url("/{$status}/requisition") : route('get.all.order', ['status' => $status]),
+        ];
+      }
+    }
+    if (app(Access::class)->allows('service_requisitions.view')) {
+      $service = app(ServiceRequisitionApprovalController::class);
+      foreach (Order::OVERVIEW_STATUSES as $status) {
+        $counts['Service Requisition'][$status] = [
+          $service->visible(\App\ServiceRequisition::where('is_submitted', true))->overviewStatus($status)->count(),
+          route('service-requisition.index', ['status' => $status]),
+        ];
+      }
+    }
+
+    return $counts;
+  }
+
   public function index()
   {
     // A role made on the Roles page has no approval queue, so it lands on links
     // to the pages it may open rather than on a built-in role's dashboard.
     if (app(Access::class)->isCustom(auth()->user())) {
-      return view('layouts.role-home');
+      return view('layouts.role-home', ['counts' => $this->roleHomeCounts()]);
     }
 
     if(!empty(auth()->user()->role->role && auth()->user()->role->user_type=='ship')){
@@ -810,8 +844,9 @@ public function getOrder(Request $request){
     // A role made on the Roles page: the fleet's for an office role, its own
     // vessel's for a ship role. View only, since it is in no approval step.
     $filterable = ! $this->isPinnedToVessel();
-    $query = Order::where('ord_status',true)
-      ->when(! $filterable, fn ($q) => $q->where('vessel_id', auth()->user()->role->vessel_id));
+    // A ship role that raises sees only what it raised, as on its other lists.
+    $query = app(\App\Support\RequisitionRaiser::class)->ownOnly(Order::where('ord_status',true)
+      ->when(! $filterable, fn ($q) => $q->where('vessel_id', auth()->user()->role->vessel_id)), auth()->user(), \App\Support\RequisitionRaiser::ITEM);
   } else {
     $query = Order::whereRaw('1 = 0');
     $filterable = false;
@@ -1795,7 +1830,7 @@ public function searchOrder(Request $req){
 if($req->from_date!='' && $req->end_date!=''){
   $dateBetween = array('from' =>$req->from_date,'to' => $req->end_date);
 }
-$orders = Order::where('ord_status',true)
+$orders = app(\App\Support\RequisitionRaiser::class)->ownOnly(Order::where('ord_status',true), auth()->user(), \App\Support\RequisitionRaiser::ITEM)
 ->when($ship_id, function ($query, $ship_id) {
   return $query->where('vessel_id', $ship_id);
 })

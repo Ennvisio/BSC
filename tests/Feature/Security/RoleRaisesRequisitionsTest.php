@@ -177,6 +177,75 @@ class RoleRaisesRequisitionsTest extends TestCase
         $this->assertSame('delivered', $order->fresh()->status);
     }
 
+    /** One of each kind and state by the role, and the same by the Chief Officer. */
+    private function mixedRequisitions(): void
+    {
+        $by = $this->makeUser('chief-officer', $this->vesselId)->id;
+        foreach (['custom-bosun' => 'MINE', 'chief-officer' => 'THEIRS'] as $role => $mark) {
+            foreach (['approved by chief-officer' => 'P', 'delivered' => 'D', 'received' => 'R', 'rejected' => 'X'] as $status => $n) {
+                $this->makeOrder(['status' => $status, 'req_no' => "ITEM-{$mark}-{$n}", 'created_by' => $by, 'created_by_role' => $role, 'rejected_by_role' => $n === 'X' ? 'master' : null]);
+            }
+            foreach (['P' => null, 'D' => 'receipt_verification', 'R' => 'invoice_verification', 'X' => null] as $n => $stage) {
+                $id = DB::table('service_requisitions')->insertGetId(['vessel_id' => $this->vesselId, 'req_no' => "SERV-{$mark}-{$n}", 'req_date' => now(), 'service_type' => 'shore_repair', 'description' => 'x', 'status' => $n === 'X' ? 'rejected' : 'approved by master', 'procurement_stage' => $stage, 'is_submitted' => true, 'created_by' => $by, 'created_by_role' => $role, 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('service_requisition_approvals')->insert(['service_requisition_id' => $id, 'cheif_ofcr_app' => $by]);
+            }
+        }
+    }
+
+    /** Every card on the home page says $each, and its list holds as many. */
+    private function assertCards(int $each, bool $seesTheirs): void
+    {
+        $counts = $this->get('/home')->assertOk()->viewData('counts');
+        $this->assertSame(['Item Requisition', 'Service Requisition'], array_keys($counts));
+        foreach ($counts as $heading => $cards) {
+            foreach (['pending' => 'P', 'delivered' => 'D', 'received' => 'R', 'rejected' => 'X'] as $status => $n) {
+                $this->assertSame($each, $cards[$status][0], "$heading $status");
+                $mark = $heading === 'Item Requisition' ? 'ITEM' : 'SERV';
+                $list = $this->get($cards[$status][1])->assertOk()->assertSee("{$mark}-MINE-{$n}");
+                $seesTheirs ? $list->assertSee("{$mark}-THEIRS-{$n}") : $list->assertDontSee("{$mark}-THEIRS");
+            }
+        }
+    }
+
+    public function test_a_raising_role_counts_and_lists_only_what_it_raised(): void
+    {
+        $this->role([...self::ALL, 'raise.deck']);
+        $this->mixedRequisitions();
+        $this->signIn('custom-bosun');
+
+        $this->assertCards(1, false);
+        $this->get('/home')->assertDontSee('<div class="srd-stat-label">Add Requisition</div>', false); // the menu has the links
+        foreach (['/home/order', '/approved/requisition', '/service-requisitions', '/service-requisitions/pending', '/service-requisitions/approved', '/service-requisitions/rejected'] as $page) {
+            $this->get($page)->assertOk()->assertSee('-MINE-')->assertDontSee('-THEIRS-');
+        }
+        $this->post('/search/order', [])->assertOk()->assertSee('ITEM-MINE-P')->assertDontSee('-THEIRS-');
+    }
+
+    public function test_a_role_that_only_views_counts_and_lists_its_whole_vessel_and_an_office_role_the_fleet(): void
+    {
+        $this->role(['requisitions.view', 'service_requisitions.view']);
+        $this->mixedRequisitions();
+        $this->signIn('custom-bosun');
+        $this->assertCards(2, true);
+
+        $this->role(['requisitions.view', 'service_requisitions.view'], 'srd');
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->makeUser('custom-bosun', null, 'srd'));
+        $this->assertCards(2, true);
+
+        $this->role(['certificates.view'], 'srd');
+        $this->assertSame([], $this->get('/home')->assertOk()->assertSee('<div class="srd-stat-label">Certificates</div>', false)->viewData('counts'));
+    }
+
+    public function test_the_chief_officers_lists_are_unchanged(): void
+    {
+        $this->role([...self::ALL, 'raise.deck']);
+        $this->mixedRequisitions();
+        $this->signIn('chief-officer');
+        $this->get('/pending/requisition')->assertOk()->assertSee('ITEM-THEIRS-P')->assertDontSee('ITEM-MINE-P');
+        $this->get('/service-requisitions')->assertOk()->assertSee('SERV-THEIRS-P')->assertSee('SERV-MINE-P');
+    }
+
     public function test_each_kind_has_its_own_permission(): void
     {
         $this->role(['requisitions.view', 'service_requisitions.view', 'requisitions.raise', 'raise.deck']);

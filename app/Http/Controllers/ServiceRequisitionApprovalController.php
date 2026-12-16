@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\PaginatesRequisitionLists;
 use App\Role;
 use App\ServiceProcurementStage;
 use App\ServiceRequisition;
+use App\Support\RequisitionRaiser;
 use App\User;
 use App\Vessel;
 use Carbon\Carbon;
@@ -44,7 +45,6 @@ class ServiceRequisitionApprovalController extends Controller
     public function index()
     {
         $role = auth()->user()->role->role ?? null;
-        $vesselId = auth()->user()->role->vessel_id;
 
         $query = ServiceRequisition::with(['vessel', 'approval', 'items', 'creator'])
             ->where('is_submitted', true)
@@ -52,9 +52,7 @@ class ServiceRequisitionApprovalController extends Controller
 
         // Ship roles see their own vessel's requisitions; shore roles see the
         // whole fleet's, since they act on any vessel's.
-        if (! empty($vesselId) && (auth()->user()->role->user_type ?? null) === 'ship') {
-            $query->where('vessel_id', $vesselId);
-        }
+        $this->visible($query);
 
         // ?status= from the super-admin dashboard's cards.
         $status = in_array(request()->query('status'), \App\Order::OVERVIEW_STATUSES, true) ? request()->query('status') : null;
@@ -195,10 +193,7 @@ class ServiceRequisitionApprovalController extends Controller
 
         // Ship roles count only their own vessel's, shore roles the whole fleet's -
         // the same scoping the lists themselves apply.
-        $vesselId = auth()->user()->role->vessel_id;
-        $scope = fn ($q) => (! empty($vesselId) && (auth()->user()->role->user_type ?? null) === 'ship')
-            ? $q->where('vessel_id', $vesselId)
-            : $q;
+        $scope = fn ($q) => $this->visible($q);
 
         $pending = $scope($this->srdOwnPending(ServiceRequisition::with('approval')->pendingList($isSrd, $this->isRaiser())))->get();
 
@@ -223,7 +218,23 @@ class ServiceRequisitionApprovalController extends Controller
      */
     private function isRaiser(): bool
     {
-        return in_array(auth()->user()->role->role ?? null, array_merge(\App\Order::RAISER_ROLES, ['master']), true);
+        return (auth()->user()->role->role ?? null) === 'master'
+            || app(RequisitionRaiser::class)->sideOfUser(auth()->user(), RequisitionRaiser::SERVICE) !== null;
+    }
+
+    /**
+     * Which requisitions this user's lists and counts may include: the whole
+     * fleet's for a shore role, its own vessel's for a ship role, and only its
+     * own for a new ship role that raises them.
+     */
+    public function visible($query)
+    {
+        $role = auth()->user()->role;
+        if (! empty($role->vessel_id) && ($role->user_type ?? null) === 'ship') {
+            $query->where('vessel_id', $role->vessel_id);
+        }
+
+        return app(RequisitionRaiser::class)->ownOnly($query, auth()->user(), RequisitionRaiser::SERVICE);
     }
 
     /**
@@ -265,16 +276,13 @@ class ServiceRequisitionApprovalController extends Controller
     private function bucket(string $title, \Closure $filter, string $emptyText, bool $paged = false)
     {
         $role = auth()->user()->role->role ?? null;
-        $vesselId = auth()->user()->role->vessel_id;
 
         $query = ServiceRequisition::with(['vessel', 'approval', 'items', 'creator', 'rejectedBy'])
             ->orderBy('updated_at', 'desc');
         $filter($query);
 
         // Ship roles see their own vessel's; shore roles the whole fleet's.
-        if (! empty($vesselId) && (auth()->user()->role->user_type ?? null) === 'ship') {
-            $query->where('vessel_id', $vesselId);
-        }
+        $this->visible($query);
 
         $filters = $this->listFilters(request());
         $this->applyListFilters($query, $filters);
