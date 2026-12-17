@@ -103,7 +103,8 @@ class RoleDefinitionsTest extends TestCase
 
     public function test_the_pages_open(): void
     {
-        $this->get('/home/roles')->assertOk()->assertSee('GM (SRD)')->assertSee('A change applies from the next page')->assertDontSee('Not in effect yet');
+        $this->get('/home/roles')->assertOk()->assertSee('GM (SRD)')->assertSee('A change applies from the next page')->assertDontSee('Not in effect yet')
+            ->assertSee('<td>Full access</td>', false)->assertSeeText(count($this->role('gm-srd')->permissions).' of ')->assertDontSee('raw_block')->assertDontSee('$tickable');
         foreach (RoleDefinition::all() as $role) {
             $this->get("/home/roles/{$role->id}")->assertOk()->assertSee($role->name);
         }
