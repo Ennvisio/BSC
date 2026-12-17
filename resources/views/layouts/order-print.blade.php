@@ -34,6 +34,8 @@
 	.pf-meta b{ font-weight: 700; }
 	.pf-meta .v{ display: inline-block; min-width: 90px; }
 
+	.pf-title{ margin: 0 2px 10px; font-size: 12.5px; word-wrap: break-word; }
+
 	table.pf-machinery{ width: 100%; border-collapse: collapse; margin-bottom: 14px; }
 	table.pf-machinery th, table.pf-machinery td{ border: 1px solid #000; padding: 4px 6px; font-size: 12px; text-align: left; height: 24px; }
 	table.pf-machinery th{ width: 24%; font-weight: 700; }
@@ -114,6 +116,11 @@
 	<div><b>Date:</b> <span class="v">{{ $order->req_date ? \Carbon\Carbon::parse($order->req_date)->format('d/m/Y') : '' }}</span></div>
 	<div><b>PLACE:</b> <span class="v">{{ $order->port_name }}</span></div>
 </div>
+
+{{-- As typed on the first step of the requisition. Older ones have none. --}}
+@if(! empty($order->title))
+<div class="pf-title"><b>Requisition Title:</b> {{ $order->title }}</div>
+@endif
 
 {{-- Spares only: which machinery the spares are for, as typed by the officer
 	 who raised it. Five fixed rows like the paper form - a blank one stays
