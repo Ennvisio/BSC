@@ -28,7 +28,9 @@
 							<td>{{ $role->departmentLabel() }}</td>
 							<td>{{ $role->is_builtin ? 'Built-in' : 'Custom' }}</td>
 							<td>{{ $userCounts[$role->code] ?? 0 }}</td>
-							<td>@php $tickable = array_diff(\App\Support\PermissionCatalog::keysFor($role->department, ! $role->is_builtin), array_keys(\App\Support\PermissionCatalog::RAISE_SIDES)); @endphp{{ $role->isLocked() ? 'Full access' : count(array_intersect($role->permissions, $tickable)).' of '.count($tickable) }}</td>
+							{{-- On its own line: an echo straight after the closing directive is printed as code. --}}
+							@php $tickable = array_diff(\App\Support\PermissionCatalog::keysFor($role->department, ! $role->is_builtin), array_keys(\App\Support\PermissionCatalog::RAISE_SIDES)); @endphp
+							<td>{{ $role->isLocked() ? 'Full access' : count(array_intersect($role->permissions, $tickable)).' of '.count($tickable) }}</td>
 							<td><span class="badge {{ $role->is_active ? 'badge-success' : 'badge-secondary' }}">{{ $role->is_active ? 'Active' : 'Off' }}</span></td>
 							<td class="action">
 								<a class="btn btn-info" href="{{ route('role-definitions.edit', $role) }}" title="{{ $role->isLocked() ? 'View' : 'Edit' }} {{ $role->name }}"><i class="fas {{ $role->isLocked() ? 'fa-eye' : 'fa-edit' }}"></i></a>
