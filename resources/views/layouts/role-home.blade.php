@@ -2,7 +2,7 @@
 @section('main-content')
 {{-- Landing page for roles without a dashboard of their own: the roles made
 	 on the Roles page, and an Operator who may not open requisitions. Each
-	 card shows by the same permission its page checks. --}}
+	 link card shows by the same permission its page checks. --}}
 @php
 	$access = app(\App\Support\Access::class);
 	$role = auth()->user()->role;
@@ -32,6 +32,29 @@
 <div class="col-lg-12">
 	<div class="srd-stat-section"><i class="fas fa-th-large"></i> {{ $access->roleName($role->role) }}{{ $isShip && $role->vessel ? ', '.$role->vessel->name : '' }}</div>
 </div>
+@foreach($counts ?? [] as $heading => $cards)
+<div class="col-lg-12">
+	<div class="srd-stat-section"><i class="fas {{ $heading === 'Service Requisition' ? 'fa-wrench' : 'fa-list-alt' }}"></i> {{ $heading }}</div>
+	<div class="row">
+		@foreach(['pending' => ['fa-hourglass-half', 'is-blue'], 'delivered' => ['fa-check-circle', 'is-green'], 'received' => ['fa-inbox', 'is-indigo'], 'rejected' => ['fa-times-circle', 'is-pink']] as $status => [$icon, $tone])
+		<div class="col-6 col-md-3 mb-3">
+			<a href="{{ $cards[$status][1] }}" class="text-decoration-none">
+				<div class="srd-stat-card">
+					<div class="srd-stat-icon {{ $tone }}"><i class="fas {{ $icon }}"></i></div>
+					<div class="srd-stat-body">
+						<div class="srd-stat-label">{{ ucfirst($status) }}</div>
+						<div class="srd-stat-value">{{ $cards[$status][0] }}</div>
+					</div>
+				</div>
+			</a>
+		</div>
+		@endforeach
+	</div>
+</div>
+@endforeach
+{{-- The menu has every link; a role with no counts gets them here too, so its
+	 home page is not empty. --}}
+@if(empty($counts))
 <div class="col-lg-12">
 	@if($pages)
 	<div class="row">
@@ -52,4 +75,5 @@
 	<div class="alert alert-info">Your role cannot open any pages yet. Please ask a Superadmin.</div>
 	@endif
 </div>
+@endif
 @endsection

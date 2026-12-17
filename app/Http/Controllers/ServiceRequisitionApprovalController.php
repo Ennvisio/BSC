@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\PaginatesRequisitionLists;
 use App\Role;
 use App\ServiceProcurementStage;
 use App\ServiceRequisition;
+use App\Support\RequisitionRaiser;
 use App\User;
 use App\Vessel;
 use Carbon\Carbon;
@@ -15,9 +16,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * The service requisition's approval chain, which is the item requisition's
  * minus the SSM leg: Master/Chief Engineer review what their vessel raised
- * and forward it to GM (SRD), who either approves it, rejects it, or
- * delegates it to one named DGM/AGM/AM/Superintendent (SRD) for review - and
- * that delegate reviews it straight back to GM, who then approves.
+ * and forward it to GM (SRD), who either rejects it, or approves and delegates
+ * it in one step to one named DGM/AGM/AM/Superintendent (SRD), who takes it
+ * through procurement. GM has no approval without a delegate: it would leave
+ * the requisition with nobody.
  *
  * Every action re-checks whose turn it is through
  * ServiceRequisition::hasPendingActionFor(), the same method the buttons are
@@ -44,7 +46,6 @@ class ServiceRequisitionApprovalController extends Controller
     public function index()
     {
         $role = auth()->user()->role->role ?? null;
-        $vesselId = auth()->user()->role->vessel_id;
 
         $query = ServiceRequisition::with(['vessel', 'approval', 'items', 'creator'])
             ->where('is_submitted', true)
@@ -52,9 +53,7 @@ class ServiceRequisitionApprovalController extends Controller
 
         // Ship roles see their own vessel's requisitions; shore roles see the
         // whole fleet's, since they act on any vessel's.
-        if (! empty($vesselId) && (auth()->user()->role->user_type ?? null) === 'ship') {
-            $query->where('vessel_id', $vesselId);
-        }
+        $this->visible($query);
 
         // ?status= from the super-admin dashboard's cards.
         $status = in_array(request()->query('status'), \App\Order::OVERVIEW_STATUSES, true) ? request()->query('status') : null;
@@ -195,10 +194,7 @@ class ServiceRequisitionApprovalController extends Controller
 
         // Ship roles count only their own vessel's, shore roles the whole fleet's -
         // the same scoping the lists themselves apply.
-        $vesselId = auth()->user()->role->vessel_id;
-        $scope = fn ($q) => (! empty($vesselId) && (auth()->user()->role->user_type ?? null) === 'ship')
-            ? $q->where('vessel_id', $vesselId)
-            : $q;
+        $scope = fn ($q) => $this->visible($q);
 
         $pending = $scope($this->srdOwnPending(ServiceRequisition::with('approval')->pendingList($isSrd, $this->isRaiser())))->get();
 
@@ -223,7 +219,23 @@ class ServiceRequisitionApprovalController extends Controller
      */
     private function isRaiser(): bool
     {
-        return in_array(auth()->user()->role->role ?? null, array_merge(\App\Order::RAISER_ROLES, ['master']), true);
+        return (auth()->user()->role->role ?? null) === 'master'
+            || app(RequisitionRaiser::class)->sideOfUser(auth()->user(), RequisitionRaiser::SERVICE) !== null;
+    }
+
+    /**
+     * Which requisitions this user's lists and counts may include: the whole
+     * fleet's for a shore role, its own vessel's for a ship role, and only its
+     * own for a new ship role that raises them.
+     */
+    public function visible($query)
+    {
+        $role = auth()->user()->role;
+        if (! empty($role->vessel_id) && ($role->user_type ?? null) === 'ship') {
+            $query->where('vessel_id', $role->vessel_id);
+        }
+
+        return app(RequisitionRaiser::class)->ownOnly($query, auth()->user(), RequisitionRaiser::SERVICE);
     }
 
     /**
@@ -265,16 +277,13 @@ class ServiceRequisitionApprovalController extends Controller
     private function bucket(string $title, \Closure $filter, string $emptyText, bool $paged = false)
     {
         $role = auth()->user()->role->role ?? null;
-        $vesselId = auth()->user()->role->vessel_id;
 
         $query = ServiceRequisition::with(['vessel', 'approval', 'items', 'creator', 'rejectedBy'])
             ->orderBy('updated_at', 'desc');
         $filter($query);
 
         // Ship roles see their own vessel's; shore roles the whole fleet's.
-        if (! empty($vesselId) && (auth()->user()->role->user_type ?? null) === 'ship') {
-            $query->where('vessel_id', $vesselId);
-        }
+        $this->visible($query);
 
         $filters = $this->listFilters(request());
         $this->applyListFilters($query, $filters);
@@ -390,12 +399,17 @@ class ServiceRequisitionApprovalController extends Controller
             ], 422);
         }
 
+        if ($role === 'gm-srd') {
+            return response()->json([
+                'message' => 'Choose an officer and use Approve & Delegate, so the requisition has someone to continue it.',
+            ], 422);
+        }
+
         $approval = $requisition->approval;
 
         $column = match ($role) {
             'master' => 'master_app',
             'chief-engineer' => 'chief_eng_app',
-            'gm-srd' => 'gm_app',
             default => self::SRD_COLUMNS[$role][1] ?? null,
         };
 
@@ -409,16 +423,14 @@ class ServiceRequisitionApprovalController extends Controller
         $requisition->status = 'approved by '.$role;
         $requisition->save();
 
-        $message = $role === 'gm-srd'
-            ? 'Service requisition approved.'
-            : ($column === 'master_app' || $column === 'chief_eng_app'
-                ? 'Approved and forwarded to GM (SRD).'
-                : 'Reviewed and sent back to GM (SRD).');
+        $message = $column === 'master_app' || $column === 'chief_eng_app'
+            ? 'Approved and forwarded to GM (SRD).'
+            : 'Reviewed and sent back to GM (SRD).';
 
         return response()->json(['message' => $message, 'redirect' => route('service-requisition.index')]);
     }
 
-    /** GM (SRD) delegates it to one named officer for review. */
+    /** GM (SRD) approves it and hands it to one named officer, in one step. */
     public function delegate(Request $request)
     {
         $requisition = ServiceRequisition::with('approval')->findOrFail($request->id);
@@ -436,7 +448,7 @@ class ServiceRequisitionApprovalController extends Controller
 
         // A switched-off account cannot sign in, so it would be stuck there.
         if (! $assignee || ! $assignee->role?->status || ! isset(self::SRD_COLUMNS[$assigneeRole])) {
-            return response()->json(['message' => 'Choose a reviewer to delegate this requisition to.'], 422);
+            return response()->json(['message' => 'Choose an officer to delegate this requisition to.'], 422);
         }
 
         $approval = $requisition->approval;
@@ -454,6 +466,8 @@ class ServiceRequisitionApprovalController extends Controller
         // delegation recorded without its opening stage would leave the
         // requisition in nobody's queue.
         DB::transaction(function () use ($approval, $assignee, $assigneeRole, $requisition) {
+            // One already approved keeps the signature it was approved with.
+            $approval->gm_app ??= auth()->id();
             $approval->assigned_to_srd = $assignee->id;
             $approval->{self::SRD_COLUMNS[$assigneeRole][0]} = auth()->id();
             $approval->save();
@@ -464,7 +478,7 @@ class ServiceRequisitionApprovalController extends Controller
         });
 
         return response()->json([
-            'message' => 'Delegated to '.$assignee->name.'. It now starts at '
+            'message' => 'Approved and delegated to '.$assignee->name.'. It now starts at '
                 .ServiceProcurementStage::label(ServiceProcurementStage::first()).'.',
             'redirect' => route('service-requisition.index'),
         ]);

@@ -212,7 +212,8 @@ How step 2 works:
   through `@permitted`. A test fails if a new route has no rule.
 - If the new tables are missing, built-in roles keep their default access and
   any other role gets none.
-- A new role lands on a page of links to what it may open. Its requisition lists
+- A new role lands on a page of requisition counts, for the kinds it may view.
+  A role that views no requisitions gets links to what it may open instead. Its requisition lists
   are view only, unless section 8 applies: the whole fleet for an office role,
   its own vessel for a ship role.
 - Two things stay tied to built-in roles: the approval workflow, and the Master
@@ -258,6 +259,9 @@ After that the office steps are the same for every requisition.
 - The Master confirms receipt instead if the role is switched off, loses the
   permission, or has no active user left on the vessel, so that a delivery is
   never stuck (approved by the owner, 2026-12-13).
+- Its requisition lists and home page counts hold only what its own role raised
+  on its vessel. Users who share the role share those lists. A new ship role
+  that only views sees its whole vessel.
 - With "Raise item requisitions", and the PMS permissions, the role can also
   raise a requisition from a PMS job's parts.
 - It needs no new table or migration. The rules are in

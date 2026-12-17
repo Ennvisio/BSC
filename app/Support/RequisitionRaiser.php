@@ -47,6 +47,19 @@ final class RequisitionRaiser
         return $this->side($this->access->permissionsOf($user), $kind);
     }
 
+    /**
+     * Limits a requisition list to what the user's own role raised, when that
+     * is a new role that raises this kind - as the Chief Officer's and Second
+     * Engineer's item lists are. A new role that only views still sees its
+     * whole vessel, or it would see nothing.
+     */
+    public function ownOnly(mixed $query, ?User $user, string $kind): mixed
+    {
+        return $this->access->isCustom($user) && $this->sideOfUser($user, $kind) !== null
+            ? $query->where('created_by_role', $user->role->role)
+            : $query;
+    }
+
     /** The same for a role code, such as the one kept on a requisition. */
     public function sideOfRole(?string $code, string $kind): ?string
     {

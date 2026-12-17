@@ -222,8 +222,8 @@ class RoleController extends Controller
 				->orWhereHas('orderApproval', fn ($a) => $a->whereNotNull('second_eng_app')));
 		}
 
-		// Master: the whole vessel.
-		return $query;
+		// Master: the whole vessel. A new role that raises: its own.
+		return app(\App\Support\RequisitionRaiser::class)->ownOnly($query, auth()->user(), \App\Support\RequisitionRaiser::ITEM);
 	}
 
 	/**
