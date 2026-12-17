@@ -132,20 +132,14 @@ class RoleRaisesRequisitionsTest extends TestCase
         $budget = DB::table('budget_groups')->where('kind', 'service')->value('id')
             ?? DB::table('budget_groups')->insertGetId(['name' => 'Shore Repair', 'kind' => 'service', 'status' => true, 'created_at' => now(), 'updated_at' => now()]);
         $pump = DB::table('vessel_equipment')->insertGetId(['vessel_id' => $this->vesselId, 'name' => 'Pump', 'status' => true, 'created_at' => now(), 'updated_at' => now()]);
-        $form = ['service_type' => 'shore_repair', 'budget_group_id' => $budget, 'description' => 'Overhaul', 'equipment_id' => [$pump], 'equipment_qty' => [1]];
-        foreach ([[], ['title' => '   '], ['title' => str_repeat('x', 256)]] as $bad) {
-            $this->postJson('/service-requisition', $bad + $form)->assertStatus(422)->assertJsonValidationErrors('title');
-        }
-        $this->assertSame(0, ServiceRequisition::count());
-        $this->postJson('/service-requisition', ['title' => 'Pump <overhaul>'] + $form)->assertOk();
+        $this->postJson('/service-requisition', ['service_type' => 'shore_repair', 'budget_group_id' => $budget, 'description' => 'Overhaul', 'equipment_id' => [$pump], 'equipment_qty' => [1]])->assertOk();
 
         $requisition = ServiceRequisition::latest('id')->firstOrFail();
         $this->assertSame([$status, 'custom-bosun'], [$requisition->status, $requisition->created_by_role]);
         $approval = DB::table('service_requisition_approvals')->where('service_requisition_id', $requisition->id)->first();
         $this->assertSame([$raiser->id, null], [(int) $approval->$signed, $approval->$unsigned]);
         $this->assertSame('Bosun & Crew', $requisition->receiptConfirmerLabel());
-        $this->get('/service-requisition/'.$requisition->id)->assertOk()->assertSee('Bosun & Crew')->assertSee('<h1 class="od-req-title">Pump &lt;overhaul&gt;</h1>', false);
-        $this->get("/service-requisition/{$requisition->id}/print")->assertOk()->assertSee('<b>Requisition Title:</b> Pump &lt;overhaul&gt;', false);
+        $this->get('/service-requisition/'.$requisition->id)->assertOk()->assertSee('Bosun & Crew');
 
         $this->signIn($other);
         $this->assertFalse($requisition->fresh()->hasPendingActionFor($other, auth()->id()));
@@ -238,14 +232,6 @@ class RoleRaisesRequisitionsTest extends TestCase
         $this->assertSame('administrative_approval', $fresh->procurement_stage);
         $this->assertSame($firstGm->id, (int) $fresh->approval->gm_app, 'the original approval is kept');
         $this->assertTrue($fresh->hasPendingActionFor('dgm-srd', $officer->id));
-    }
-
-    public function test_a_service_requisition_from_before_the_title_shows_and_prints_without_one(): void
-    {
-        $id = $this->serviceWithGm()->id;
-        $this->signIn('gm-srd');
-        $this->get('/service-requisition/'.$id)->assertOk()->assertSee('<h1 class="od-title">', false)->assertDontSee('<h1 class="od-req-title">', false);
-        $this->get("/service-requisition/{$id}/print")->assertOk()->assertDontSee('Requisition Title:');
     }
 
     public function test_the_master_still_has_the_plain_approve_button(): void

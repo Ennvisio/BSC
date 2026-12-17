@@ -41,13 +41,6 @@
 						@csrf
 
 						<div class="form-group row">
-							<div class="col-md-12">
-								<label for="title">Requisition title <span class="text-danger">*</span></label>
-								<input type="text" class="form-control" name="title" id="title" maxlength="255" autocomplete="off" required>
-							</div>
-						</div>
-
-						<div class="form-group row">
 							<div class="col-md-4">
 								<label for="service_type">Service type <span class="text-danger">*</span></label>
 								<select class="form-control" name="service_type" id="service_type" required>
@@ -77,7 +70,7 @@
 
 						<div class="form-group row">
 							{{-- Shore Repair identifies what needs work through the equipment
-								 lines below, not the title above - each line already names
+								 lines below, not a free-text title - each line already names
 								 the equipment and its maker. Shown only for Shore Repair so
 								 a future Renewal option (see ServiceRequisitionController::TYPES)
 								 can use a different shape here without this markup in the way. --}}

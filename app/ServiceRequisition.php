@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 class ServiceRequisition extends Model
 {
     protected $fillable = [
-        'vessel_id', 'req_no', 'title', 'req_date', 'service_type', 'budget_group_id', 'due_date',
+        'vessel_id', 'req_no', 'req_date', 'service_type', 'budget_group_id', 'due_date',
         'description', 'status', 'is_submitted', 'created_by', 'created_by_role',
     ];
 

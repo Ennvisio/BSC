@@ -26,8 +26,6 @@
 	.pf-meta b{ font-weight: 700; }
 	.pf-meta .v{ display: inline-block; min-width: 90px; }
 
-	.pf-title{ margin: 0 2px 10px; font-size: 12.5px; overflow-wrap: anywhere; }
-
 	table.pf-items{ width: 100%; border-collapse: collapse; table-layout: fixed; }
 	table.pf-items th, table.pf-items td{
 		border: 1px solid #000; padding: 3px 4px; font-size: 11px;
@@ -93,11 +91,6 @@
 	<div><b>Budget Group:</b> <span class="v">{{ $requisition->budgetGroup->name ?? '—' }}</span></div>
 	<div><b>Due Date:</b> <span class="v">{{ $requisition->due_date ? $requisition->due_date->format('d/m/Y') : '—' }}</span></div>
 </div>
-
-{{-- Those raised before the title existed have none. --}}
-@if(! empty($requisition->title))
-<div class="pf-title"><b>Requisition Title:</b> {{ $requisition->title }}</div>
-@endif
 
 <table class="pf-items">
 	<thead>

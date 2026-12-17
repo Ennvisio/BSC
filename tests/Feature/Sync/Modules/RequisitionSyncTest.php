@@ -355,7 +355,7 @@ class RequisitionSyncTest extends BusinessSyncTestCase
             $co = $this->userId('co@mvtest.test');
             $equipment = DB::table('vessel_equipment')->insertGetId(['vessel_id' => 7, 'name' => 'Fresh water generator', 'maker' => 'Alfa Laval', 'status' => true, 'created_by' => $co, 'created_at' => now(), 'updated_at' => now()]);
             $id = DB::table('service_requisitions')->insertGetId([
-                'vessel_id' => 7, 'req_no' => 'DK/SHR/01/2026', 'title' => 'Generator overhaul', 'req_date' => now()->toDateString(), 'service_type' => 'shore_repair',
+                'vessel_id' => 7, 'req_no' => 'DK/SHR/01/2026', 'req_date' => now()->toDateString(), 'service_type' => 'shore_repair',
                 'description' => 'Overhaul', 'status' => 'approved by chief-officer', 'is_submitted' => true, 'created_by' => $co,
                 'created_by_role' => 'chief-officer', 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -371,7 +371,6 @@ class RequisitionSyncTest extends BusinessSyncTestCase
         $this->onCloud(function () use ($uuid) {
             $cloudId = $this->idOf('service_requisitions', $uuid);
             $this->assertNotNull($cloudId);
-            $this->assertSame('Generator overhaul', DB::table('service_requisitions')->where('id', $cloudId)->value('title'));
             $item = DB::table('service_requisition_items')->where('service_requisition_id', $cloudId)->sole();
             $this->assertSame('Fresh water generator', DB::table('vessel_equipment')->where('id', $item->vessel_equipment_id)->value('name'));
             // What ServiceRequisitionApprovalController::reject() writes.

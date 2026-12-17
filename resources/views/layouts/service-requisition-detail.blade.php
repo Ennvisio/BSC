@@ -52,13 +52,6 @@
 	margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -.02em;
 	line-height: 1.15; color: var(--od-ink);
 }
-/* The requisition's own title, the headline in place of the vessel's name -
-   as on the item requisition's detail page. */
-.od-req-title{
-	margin: 0 0 4px; font-size: 28px; font-weight: 700; letter-spacing: -.02em;
-	line-height: 1.2; color: var(--od-ink); overflow-wrap: anywhere;
-}
-.od-req-vessel{ font-size: 13.5px; font-weight: 500; color: var(--od-muted); margin-bottom: 6px; }
 .od-actions{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .od-actions .btn{
 	display: inline-flex; align-items: center; gap: 8px;
@@ -332,13 +325,7 @@
 				<div class="od-header">
 					<div>
 						<div class="od-eyebrow">Service Requisition Details</div>
-						{{-- Those raised before the title existed keep the vessel as the headline. --}}
-						@if(! empty($requisition->title))
-						<h1 class="od-req-title">{{ $requisition->title }}</h1>
-						<div class="od-req-vessel">by {{ $requisition->vessel->name ?? '' }}</div>
-						@else
 						<h1 class="od-title">{{ $requisition->vessel->name ?? '' }}</h1>
-						@endif
 					</div>
 					<div class="od-actions">
 						@if($showApprove)

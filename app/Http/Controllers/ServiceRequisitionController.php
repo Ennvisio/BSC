@@ -100,7 +100,6 @@ class ServiceRequisitionController extends Controller
         $this->authorizeMember();
 
         $request->validate([
-            'title' => 'required|string|max:255',
             'service_type' => 'required|in:'.implode(',', array_keys(self::TYPES)),
             // Scoped to the service kind, so a hand-rolled POST can't charge
             // shore repair to a stores budget like Victualing.
@@ -116,7 +115,6 @@ class ServiceRequisitionController extends Controller
         ], [], [
             // Otherwise the messages read "budget group id".
             'budget_group_id' => 'budget group',
-            'title' => 'requisition title',
         ]);
 
         $vesselId = auth()->user()->role->vessel_id;
@@ -143,7 +141,6 @@ class ServiceRequisitionController extends Controller
         $requisition = DB::transaction(function () use ($request, $vesselId, $lines, $role, $side) {
             $requisition = ServiceRequisition::create([
                 'vessel_id' => $vesselId,
-                'title' => $request->title,
                 'req_date' => Carbon::now(),
                 'service_type' => $request->service_type,
                 'budget_group_id' => $request->budget_group_id,
