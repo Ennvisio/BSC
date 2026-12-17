@@ -293,7 +293,7 @@
 @php
 	$inProcurement = $requisition->inProcurement();
 	$procStage = $requisition->procurement_stage;
-	$isDone = $requisition->procurementClosed() || $requisition->currentStageLabel() === 'Approved by GM (SRD)';
+	$isDone = $requisition->procurementClosed();
 	$isRenewal = $requisition->service_type === \App\Http\Controllers\ServiceRequisitionController::TYPE_RENEWAL;
 
 	// Delegating is what hands the requisition into procurement, so it is
@@ -301,8 +301,9 @@
 	// owns it stage by stage and there is nothing left to delegate.
 	$showDelegate = $canAct && $currentRole === 'gm-srd' && ! $inProcurement;
 	// Approve likewise: in procurement each stage is completed from its own
-	// panel below, not from a single button up here.
-	$showApprove = $canAct && ! $inProcurement;
+	// panel below, not from a single button up here. GM approves by delegating,
+	// since an approval with no officer named would leave it with nobody.
+	$showApprove = $canAct && ! $inProcurement && $currentRole !== 'gm-srd';
 	// Whoever currently holds it can stop it, but only while there is still
 	// something to call off - once SRD has completed Delivery the work has
 	// been carried out and rejecting it would be ambiguous.
@@ -346,7 +347,7 @@
 							</optgroup>
 							@endforeach
 						</select>
-						<button type="button" class="btn btn-info" id="sr-delegate" data-id="{{ $requisition->id }}"><i class="fas fa-angle-double-right"></i> Delegate</button>
+						<button type="button" class="btn btn-primary" id="sr-delegate" data-id="{{ $requisition->id }}"><i class="fas fa-check-circle"></i> Approve &amp; Delegate</button>
 						@endif
 						{{-- The printable BSC service requisition form, opened in its own tab. --}}
 						<a href="{{ route('service-requisition.print', [$requisition->id, 'auto' => 1]) }}" target="_blank" rel="noopener"
@@ -752,12 +753,12 @@ $(function () {
 
 	$('#sr-delegate').on('click', function () {
 		var assignee = $('#sr-assignee').val();
-		if (!assignee) { swal('Choose a reviewer', 'Pick who should review this first.', 'warning'); return; }
+		if (!assignee) { swal('Choose an officer', 'Pick who should take this requisition on.', 'warning'); return; }
 		var id = $(this).data('id');
 		swal({
-			title: 'Delegate this requisition?',
+			title: 'Approve and delegate this requisition?',
 			text: 'It will go to ' + $.trim($('#sr-assignee option:selected').text()) + ', who takes it through to Delivery.',
-			type: 'question', showCancelButton: true, confirmButtonText: 'Yes, delegate it',
+			type: 'question', showCancelButton: true, confirmButtonText: 'Yes, approve and delegate',
 		}).then(function (r) {
 			if (r === true || (r && r.value)) { post('{{ route("service-requisition.delegate") }}', { id: id, assigned_to: assignee }); }
 		});

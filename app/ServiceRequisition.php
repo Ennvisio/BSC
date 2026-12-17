@@ -231,7 +231,9 @@ class ServiceRequisition extends Model
         }
 
         if ($approval->gm_app !== null) {
-            return 'Approved by GM (SRD)';
+            // Approved before approving and delegating became one step: nobody
+            // has it until GM names an officer.
+            return 'Approved by GM (SRD) — Awaiting Delegation';
         }
 
         // A delegate's *_app being set means they've finished and it's back
@@ -275,8 +277,8 @@ class ServiceRequisition extends Model
         }
 
         $approval = $this->approval;
-        if (! $approval || $approval->gm_app !== null) {
-            return false;   // approved by GM = the end of this chain
+        if (! $approval) {
+            return false;
         }
 
         $forwardedAshore = $approval->master_app !== null || $approval->chief_eng_app !== null;
@@ -302,6 +304,12 @@ class ServiceRequisition extends Model
             // workflow uses.
             return array_key_exists($role, self::SRD_DELEGATE_ROLES)
                 && ($approval->assigned_to_srd === null || $approval->assigned_to_srd === $userId);
+        }
+
+        // Approved by GM but never delegated: only GM can move it on, by
+        // naming the officer who takes it into procurement.
+        if ($approval->gm_app !== null) {
+            return $role === 'gm-srd';
         }
 
         return match ($role) {
@@ -388,11 +396,15 @@ class ServiceRequisition extends Model
             ['Chief Engineer', $approval->chief_eng_app],
         ];
 
+        $delegates = [];
         foreach (self::SRD_DELEGATE_COLUMNS as $name => [$forwarded, $reviewed]) {
-            $steps[] = [$name, $approval->{$reviewed}];
+            $delegates[] = [$name, $approval->{$reviewed}];
         }
 
-        $steps[] = ['GM (SRD)', $approval->gm_app];
+        // GM approves while delegating, so in procurement GM signed first; an
+        // older review that went back to GM was signed by the delegate first.
+        $gm = [['GM (SRD)', $approval->gm_app]];
+        $steps = array_merge($steps, ...($this->inProcurement() ? [$gm, $delegates] : [$delegates, $gm]));
 
         $signed = [];
         foreach ($steps as [$label, $userId]) {

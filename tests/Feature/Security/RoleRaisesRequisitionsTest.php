@@ -159,11 +159,87 @@ class RoleRaisesRequisitionsTest extends TestCase
         DB::table('roles')->where('user_id', $off->id)->update(['status' => false]);
         $this->signIn('gm-srd');
 
-        $this->get('/service-requisition/'.$id)->assertOk()->assertSee('Delegate this requisition?')
+        $this->get('/service-requisition/'.$id)->assertOk()->assertSee('Approve and delegate this requisition?')
             ->assertSee('<option value="'.$on->id.'">', false)->assertDontSee('<option value="'.$off->id.'">', false);
         $this->postJson('/service-requisition/delegate', ['id' => $id, 'assigned_to' => $off->id])->assertStatus(422);
         $this->assertNull(ServiceRequisition::find($id)->procurement_stage);
         $this->postJson('/service-requisition/delegate', ['id' => $id, 'assigned_to' => $on->id])->assertOk();
+    }
+
+    /** A service requisition the Master has approved, so it is with GM (SRD). */
+    private function serviceWithGm(array $approval = [], array $requisition = []): ServiceRequisition
+    {
+        $officer = $this->makeUser('chief-officer', $this->vesselId);
+        $id = DB::table('service_requisitions')->insertGetId($requisition + ['vessel_id' => $this->vesselId, 'req_no' => 'SR-'.uniqid(), 'req_date' => now(), 'service_type' => 'shore_repair', 'description' => 'x', 'status' => 'approved by master', 'is_submitted' => true, 'created_by' => $officer->id, 'created_by_role' => 'chief-officer', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('service_requisition_approvals')->insert($approval + ['service_requisition_id' => $id, 'cheif_ofcr_app' => $officer->id, 'master_app' => $officer->id]);
+
+        return ServiceRequisition::findOrFail($id);
+    }
+
+    public function test_gm_srd_approves_a_service_requisition_only_by_delegating_it(): void
+    {
+        $requisition = $this->serviceWithGm();
+        $id = $requisition->id;
+        $named = $this->makeUser('agm-srd');
+        $other = $this->makeUser('agm-srd');
+        $gm = $this->signIn('gm-srd');
+
+        $this->get('/service-requisition/'.$id)->assertOk()->assertSee('Approve &amp; Delegate', false)->assertDontSee('id="sr-approve"', false);
+
+        // No officer named: refused, and nothing is saved.
+        $this->postJson('/service-requisition/approve', ['id' => $id])->assertStatus(422);
+        $this->postJson('/service-requisition/delegate', ['id' => $id])->assertStatus(422);
+        $fresh = $requisition->fresh();
+        $this->assertSame(['approved by master', null, null], [$fresh->status, $fresh->procurement_stage, $fresh->approval->gm_app]);
+
+        $this->postJson('/service-requisition/delegate', ['id' => $id, 'assigned_to' => $named->id])->assertOk();
+        $fresh = $requisition->fresh();
+        $this->assertSame(['administrative_approval', 'Administrative Approval'], [$fresh->procurement_stage, $fresh->currentStageLabel()]);
+        $this->assertSame([$gm->id, $named->id], [(int) $fresh->approval->gm_app, (int) $fresh->approval->assigned_to_srd]);
+        $this->assertFalse($fresh->hasPendingActionFor('gm-srd', $gm->id));
+        $this->assertFalse($fresh->hasPendingActionFor('agm-srd', $other->id));
+
+        // GM's signature does not stop the named officer or the later stages.
+        $this->actingAs($named);
+        $this->postJson("/service-procurement/{$id}/complete", ['stage' => 'administrative_approval'])->assertOk();
+        $fresh = $requisition->fresh();
+        $this->assertSame('tendering', $fresh->procurement_stage);
+        $this->assertSame(['Chief Officer', 'Master', 'GM (SRD)', 'AGM (SRD)'], array_column($fresh->signatories(), 'role'));
+        $this->assertTrue($fresh->hasPendingActionFor('agm-srd', $named->id));
+
+        // Nor the officer on board who confirms the work.
+        DB::table('service_requisitions')->where('id', $id)->update(['procurement_stage' => 'receipt_verification']);
+        $raiser = $this->signIn('chief-officer');
+        $this->assertTrue($requisition->fresh()->hasPendingActionFor('chief-officer', $raiser->id));
+    }
+
+    public function test_a_service_requisition_approved_without_an_officer_can_still_be_delegated(): void
+    {
+        $firstGm = $this->makeUser('gm-srd');
+        $officer = $this->makeUser('dgm-srd');
+        $requisition = $this->serviceWithGm(['gm_app' => $firstGm->id], ['status' => 'approved by gm-srd']);
+        $id = $requisition->id;
+        $this->assertSame('Approved by GM (SRD) — Awaiting Delegation', $requisition->currentStageLabel());
+        foreach (['master', 'chief-engineer', 'dgm-srd'] as $role) {
+            $this->assertFalse($requisition->hasPendingActionFor($role, $officer->id), $role);
+        }
+
+        $this->signIn('gm-srd');
+        $this->get('/service-requisition/'.$id)->assertOk()->assertSee('Approve &amp; Delegate', false);
+        $this->postJson('/service-requisition/delegate', ['id' => $id, 'assigned_to' => $officer->id])->assertOk();
+
+        $fresh = $requisition->fresh();
+        $this->assertSame('administrative_approval', $fresh->procurement_stage);
+        $this->assertSame($firstGm->id, (int) $fresh->approval->gm_app, 'the original approval is kept');
+        $this->assertTrue($fresh->hasPendingActionFor('dgm-srd', $officer->id));
+    }
+
+    public function test_the_master_still_has_the_plain_approve_button(): void
+    {
+        $requisition = $this->serviceWithGm(['master_app' => null], ['status' => 'approved by chief-officer']);
+        $this->signIn('master');
+        $this->get('/service-requisition/'.$requisition->id)->assertOk()->assertSee('id="sr-approve"', false)->assertDontSee('Approve &amp; Delegate', false);
+        $this->postJson('/service-requisition/approve', ['id' => $requisition->id])->assertOk()->assertJsonPath('message', 'Approved and forwarded to GM (SRD).');
     }
 
     public function test_confirming_delivery_says_so(): void
